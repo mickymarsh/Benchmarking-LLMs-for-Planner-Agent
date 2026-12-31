@@ -24,7 +24,7 @@
      },
      "representation_learning": {
        "critical": [
-         "binned_peak"
+         "spectrum2vec"
        ],
        "moderate": [],
        "gt_reasoning": "A general batch-QC and embedding objective does not require the most fine-grained representation of individual fragment relationships. The binned_peak model is the appropriate general-purpose choice for ordinary QC, clustering, and visualization."
