@@ -1,0 +1,30 @@
+# Secrets & local environment
+.env
+.env.*
+!.env.example
+
+# Python & uv
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+
+
+node_modules/
+# Benchmark outputs & run logs
+results_all_02/
+results*/
+*_log.txt
+*.log
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*

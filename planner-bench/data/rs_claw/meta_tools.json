@@ -1,0 +1,109 @@
+{
+  "interface": "RS-Claw",
+  "protocol": "strict skill -> doc -> call -> answer",
+  "tools": [
+    {
+      "name": "skill",
+      "description": "Explore a top-level skill category (s_m) from the Skill Summary Layer. Returns the Tool Catalog Layer (brief descriptions of all tools in that branch) to help disambiguate similar tools. Does NOT unlock tools for calling (V_{k+1} = V_k).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "skill_name": {
+            "type": "string",
+            "enum": [
+              "preprocessing",
+              "qc_pre_embedding",
+              "qc_post_embedding",
+              "representation_models",
+              "explainability"
+            ],
+            "description": "Name of the skill category (s_m) to inspect."
+          }
+        },
+        "required": [
+          "skill_name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "doc",
+      "description": "Load the full Tool Documentation Layer (d_i) for a specific tool formatted as 'kit.tool_name' (e.g., 'preprocessing.remove_reporter_ions'). Formally unlocks tool t_i in the agent's callable tool set (V_{k+1} = V_k U {t_i}).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "tool_id": {
+            "type": "string",
+            "description": "Fully qualified tool identifier in 'kit.tool_name' format."
+          }
+        },
+        "required": [
+          "tool_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "call",
+      "description": "Invoke an unlocked tool t_i (must be in V_k via a prior doc(t_i) call) with JSON-formatted arguments (theta_i). If the call returns an error, re-read the doc output, fix the parameters, and retry at most once.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "tool_id": {
+            "type": "string",
+            "description": "Fully qualified tool identifier ('kit.tool_name') already unlocked via doc()."
+          },
+          "arguments": {
+            "type": "object",
+            "description": "JSON-formatted argument dictionary (theta_i) matching the tool's documentation."
+          }
+        },
+        "required": [
+          "tool_id",
+          "arguments"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "filelist",
+      "description": "List available input files in a workspace or data directory (e.g., mzML, mzid, saved probe results, or embedding artifacts) to locate paths before invoking call().",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Directory path to inspect. Defaults to workspace root if omitted.",
+            "default": "."
+          },
+          "pattern": {
+            "type": "string",
+            "description": "Optional glob pattern (e.g., '*.mzML', '*.mzid')."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "answer",
+      "description": "Terminate the reasoning loop and emit the final output (y) once all required skill -> doc -> call steps are complete.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "response": {
+            "type": [
+              "string",
+              "object"
+            ],
+            "description": "Final answer or structured execution plan (y)."
+          }
+        },
+        "required": [
+          "response"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

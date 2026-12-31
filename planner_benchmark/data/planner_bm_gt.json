@@ -1,0 +1,293 @@
+[
+ {
+   "id": "case_01",
+   "inputs": {
+     "query": "I've got zipped mzML and mzid files from a breast cancer proteomics study. We used TMT 10-plex, with 12 batches and around 20 fractions per batch. I wanna generate embeddings and check whether the batches are separating too much. Also, before removing the TMT reporter peaks, I need to understand whether the reference-channel intensities are consistent across batches. Can you run the usual checks and help me see the batch effects?"
+   },
+   "outputs": {
+     "preprocessing": {
+       "critical": [
+         "find_files",
+         "open_maybe_gzip",
+         "load_spectra",
+         "filter_valid_precursor",
+         "filter_min_peaks",
+         "get_reporter_channels",
+         "remove_reporter_ions",
+         "filter_mz_range"
+       ],
+       "moderate": [
+         "normalize_retention_time",
+         "normalize_intensity"
+       ],
+       "gt_reasoning": "Critical: discover the mzML/mzid file pairs, read the compressed spectra, and retain valid MS2 spectra with usable precursor information and enough fragment peaks. Because the experiment uses TMT 10-plex, reporter-ion information is relevant. Reference-channel intensity checks must be performed while reporter-ion peaks are still available; therefore, extract or preserve those intensities before reporter-ion removal. Then remove TMT reporter ions from the spectra used for embedding and restrict fragment m/z values to the supported range. The reference-channel extraction itself must not be assumed to be an existing toolkit function unless it is implemented elsewhere."
+     },
+     "representation_learning": {
+       "critical": [
+         "binned_peak"
+       ],
+       "moderate": [],
+       "gt_reasoning": "A general batch-QC and embedding objective does not require the most fine-grained representation of individual fragment relationships. The binned_peak model is the appropriate general-purpose choice for ordinary QC, clustering, and visualization."
+     },
+     "qc": {
+       "w4": 1,
+       "pre_embedding": {
+         "section_header": "(Before remove_reporter_ions(..., label=\"tmt10\") )",
+         "critical": [
+           "QCConfig (num_batches=12, num_fractions=20, ref_mz, tolerance_da, plots)",
+           "QCResult",
+           "plot_batch_fraction_heatmap",
+           "plot_run_order_loess"
+         ],
+         "moderate": [
+           "plot_primary_boxplot",
+           "plot_violin_box",
+           "plot_density_and_histograms",
+           "plot_pairwise_and_ma",
+           "plot_correlation_heatmap",
+           "plot_intra_batch."
+         ]
+       },
+       "post_embedding": {
+         "section_header": "(After remove_reporter_ions(..., label=\"tmt10\") )",
+         "critical": [
+           "LatentQCConfig (batch_col, peptide_col, projection_methods=(\"pca\", \"umap\", \"tsne\"))",
+           "LatentSpaceQC.run_all()",
+           "LatentQCResult.summary()"
+         ],
+         "moderate": [
+           "Individual LatentSpaceQC methods (plot_projections, run_pvca, evaluate_silhouette_scores, compute_shannon_entropies, run_kruskal_wallis_pcs, evaluate_pca_batch_variance, evaluate_peptide_cross_batch_consistency, evaluate_tmt131_negative_control )"
+         ]
+       },
+       "gt_reasoning": "Pre-embedding QC is required before reporter removal; plot_batch_fraction_heatmap and plot_run_order_loess are critical over plot_intra_batch because 12 batches × 20 fractions require 2D batch-by-fraction and within-batch drift views. Post-embedding, LatentSpaceQC.run_all() is chosen because it executes the full proteomics QC suite (k-NN batch-mixing entropy, per-PC Kruskal-Wallis, TMT-131 negative control, and mzid-backed peptide consistency) using a single cached PCA (LatentSpaceQC.pca)\n"
+     }
+   }
+ },
+ {
+   "id": "case_02",
+   "inputs": {
+     "query": "I've got zipped mzML and mzid files from a global proteomics run, and we used TMT 10-plex. I just need a quick 2D view of the spectra, coloured by precursor charge, to see whether anything obvious is going on. No need for a deep fragmentation study or a big report — just a straightforward embedding and visual check."
+   },
+   "outputs": {
+     "preprocessing": {
+       "critical": [
+         "find_files",
+         "open_maybe_gzip",
+         "load_spectra",
+         "filter_valid_precursor",
+         "filter_min_peaks",
+         "remove_reporter_ions",
+         "filter_mz_range"
+       ],
+       "moderate": [
+         "normalize_intensity",
+         "transform_intensity"
+       ],
+       "gt_reasoning": "Critical: identify the files, read the compressed mzML data, load MS2 spectra, and remove spectra with invalid precursor information or too few peaks. Since TMT 10-plex reporter peaks are not the target of the fragment-spectrum representation, remove them before embedding. Restrict the fragment m/z range to the supported interval. The mzid file can be discovered as part of file matching, but loading PSM identifications is not necessary unless peptide-level interpretation is requested."
+     },
+     "representation_learning": {
+       "critical": [
+         "binned_peak"
+       ],
+       "moderate": [],
+       "gt_reasoning": "The request is for a quick, general-purpose 2D visualization rather than detailed fragment-level analysis. binned_peak is suitable for ordinary QC and visualization; peak_to_peak would be unnecessary for the stated scope."
+     },
+     "qc": {
+       "w4": 0,
+       "pre_embedding": {
+         "section_header": "(Pre Emb QC)",
+         "critical": [],
+         "moderate": []
+       },
+       "post_embedding": {
+         "section_header": "(Post Emb QC)",
+         "critical": [
+           "LatentQCConfig (projection_methods, max_projection_points)",
+           "LatentSpaceQC.plot_projections(color_col=\"charge\")"
+         ],
+         "moderate": [
+           "LatentSpaceQC.pca",
+           "project_2d",
+           "plot_projections"
+         ]
+       },
+       "gt_reasoning": "Pre-embedding QCConfig is skipped since no reference-channel check is needed. Post-embedding, LatentSpaceQC.plot_projections(color_col=\"charge\") directly produces the requested 2D charge-colored visual check while avoiding heavy statistical/clustering reports \n"
+     }
+   }
+ },
+ {
+   "id": "case_03",
+   "inputs": {
+     "query": "I have zipped mzML and mzid files from a global proteomics experiment using TMT 11-plex. A lot of the spectra seem pretty noisy, with weak background peaks mixed in with the useful fragments. I still want general-purpose embeddings for QC and clustering, but I'd like to clean up the obvious noise first. What would be a sensible workflow?"
+   },
+   "outputs": {
+     "preprocessing": {
+       "critical": [
+         "find_files",
+         "open_maybe_gzip",
+         "load_spectra",
+         "filter_valid_precursor",
+         "filter_min_peaks",
+         "remove_reporter_ions",
+         "filter_mz_range",
+         "remove_noise_peaks"
+       ],
+       "moderate": [
+         "keep_top_n_peaks",
+         "remove_precursor_peak",
+         "normalize_intensity",
+         "transform_intensity"
+       ],
+       "gt_reasoning": "Critical: find and read the compressed files, load MS2 spectra, remove invalid precursor entries and spectra with too few peaks, remove TMT 11-plex reporter ions, and apply the supported m/z range. Noise removal is directly motivated by the user's description of weak background peaks and is an important cleaning step before representation generation. Moderate: normalize intensities, transform intensity values, remove precursor peaks, or retain only the strongest peaks if the spectra remain excessively dense. These should be treated as optional choices because aggressive filtering may also remove useful fragment evidence."
+     },
+     "representation_learning": {
+       "critical": [
+         "binned_peak"
+       ],
+       "moderate": [],
+       "gt_reasoning": "The goal is general-purpose QC and clustering, not detailed analysis of individual peak-to-peak relationships. binned_peak is therefore the appropriate model choice."
+     },
+     "qc": {
+       "w4": 0,
+       "pre_embedding": {
+         "section_header": "(Before remove_reporter_ions(..., label=\"tmt10\") )",
+         "critical": [],
+         "moderate": []
+       },
+       "post_embedding": {
+         "section_header": "(After remove_reporter_ions(..., label=\"tmt10\") )",
+         "critical": [
+           "LatentQCConfig",
+           "LatentSpaceQC.run_all()",
+           "LatentQCResult.summary()",
+           "cluster_report"
+         ],
+         "moderate": [
+           "LatentSpaceQC.plot_projections",
+           "LatentSpaceQC.evaluate_silhouette_scores",
+           "LatentSpaceQC.compute_shannon_entropies",
+           "LatentSpaceQC.run_pvca"
+         ]
+       },
+       "gt_reasoning": "Pre-embedding QCConfig is skipped, while upstream TMT-11 (label=\"tmt11\") removal and peak-level noise filtering are mandatory prior to embedding generation. Post-embedding, LatentSpaceQC.run_all() provides general-purpose QC diagnostics, while cluster_report satisfies the explicit clustering requirement that LatentSpaceQC do not perform .\n"
+     }
+   }
+ },
+ {
+   "id": "case_04",
+   "inputs": {
+     "query": "I have mzML and mzid files from a TMT 10-plex study with 8 batches and 25 fractions per batch. The retention times vary quite a bit between runs, and I've also noticed signal drift through the run order. I wanna generate embeddings, but I first need to understand and account for the retention-time differences, and check how the reference-channel signal changes across runs."
+   },
+   "outputs": {
+     "preprocessing": {
+       "critical": [
+         "find_files",
+         "load_spectra",
+         "filter_valid_precursor",
+         "filter_min_peaks",
+         "normalize_retention_time",
+         "get_reporter_channels",
+         "remove_reporter_ions",
+         "filter_mz_range"
+       ],
+       "moderate": [
+         "normalize_intensity",
+         "remove_precursor_peak"
+       ],
+       "gt_reasoning": "Critical: locate and load the uncompressed spectra, filter invalid precursor information and spectra with too few peaks, and normalize retention times because the user reports run-to-run retention-time variation. The available normalization methods include per-file and global approaches; the planner should select a method appropriate to the comparison and avoid assuming one is universally correct. Reference-channel signal must be assessed while reporter-ion peaks remain available, before removing TMT 10-plex reporter ions for embedding. Apply the supported m/z range to the embedding spectra. The toolkit does not specify a dedicated function for extracting reference-channel intensity, so that step must use an implemented extraction path or preserved metadata."
+     },
+     "representation_learning": {
+       "critical": [
+         "binned_peak"
+       ],
+       "moderate": [],
+       "gt_reasoning": "The stated objective is routine embedding generation and QC of run-level variation, not detailed fragment-level analysis. binned_peak is suitable for this general-purpose workflow."
+     },
+     "qc": {
+       "w4": 1,
+       "pre_embedding": {
+         "section_header": "(Before remove_reporter_ions(..., label=\"tmt10\") )",
+         "critical": [
+           "QCConfig (num_batches=8, num_fractions=25, ref_mz, tolerance_da, alignment_mode, n_alignment_bins set for retention-time binning/alignment, plots)",
+           "QCResult",
+           "plot_run_order_loess (run-order LOESS signal drift + faceted within-batch fraction drift for 8 × 25 runs)",
+           "plot_batch_fraction_heatmap (2D Batch × Fraction heatmap of Median_Log2_Ratio across all 200 runs)",
+           "Plot_pairwise_and_ma",
+           "plot_correlation_heatmap (consume QCResult.aligned_matrix built via alignment_mode / n_alignment_bins to verify cross-run similarity and LOESS MA trends after accounting for RT differences)"
+         ],
+         "moderate": [
+           "plot_bar_median_ratio (scan counts + Median_Log2_Ratio line overlay)",
+           "plot_primary_boxplot",
+           "plot_violin_box",
+           "plot_density_and_histograms",
+           "plot_intra_batch"
+         ]
+       },
+       "post_embedding": {
+         "section_header": "(After remove_reporter_ions(..., label=\"tmt10\") )",
+         "critical": [],
+         "moderate": [
+           "LatentSpaceQC.plot_projections or LatentSpaceQC.run_all()"
+         ]
+       },
+       "gt_reasoning": " Because the user needs to check reference-channel signal drift across 8 batches × 25 fractions before generating embeddings, Pre-Embedding QCConfig must run prior to remove_reporter_ions. Configuring alignment_mode and n_alignment_bins in QCConfig constructs QCResult.aligned_matrix using retention-time bins so plot_pairwise_and_ma and plot_correlation_heatmap can compare runs despite RT variation, while plot_run_order_loess and plot_batch_fraction_heatmap directly expose run-order drift and 8 × 25 batch-by-fraction shifts (unlike plot_intra_batch, which only shows the first run). Upstream normalize_retention_time is required before encoding so the embeddings themselves account for RT differences, whereas post-embedding LatentSpaceQC is optional since no latent-space diagnostic was requested.\n"
+     }
+   }
+ },
+ {
+   "id": "case_05",
+   "inputs": {
+     "query": "I've got unzipped mzML and mzid files from a breast cancer TMT 10-plex study. Samples from several patients were processed across different batches. What I really wanna know is whether the same identified peptides end up close to each other in embedding space even when they come from different batches, and which peptides look inconsistent. Can you set up that analysis?"
+   },
+   "outputs": {
+     "preprocessing": {
+       "critical": [
+         "find_files",
+         "load_spectra",
+         "load_psm_identifications",
+         "filter_valid_precursor",
+         "filter_min_peaks",
+         "remove_reporter_ions",
+         "filter_mz_range"
+       ],
+       "moderate": [
+         "remove_precursor_peak",
+         "normalize_intensity",
+         "transform_intensity"
+       ],
+       "gt_reasoning": "Critical: locate the mzML/mzid pairs, load spectra, and load filtered PSM identifications so peptide sequences can be linked to their corresponding spectra. Filter invalid precursor information and spectra with too few peaks, remove TMT 10-plex reporter ions, and restrict fragment m/z values. The peptide-level evaluation is not meaningful unless the PSM-to-spectrum matching is performed correctly and peptide identifiers and batch labels are retained in the embedding metadata. Moderate: precursor-peak removal and intensity normalization may improve consistency, but are not mandatory unless justified by the data."
+     },
+     "representation_learning": {
+       "critical": [
+         "peak_to_peak"
+       ],
+       "moderate": [],
+       "gt_reasoning": "The user is specifically interested in whether individual identified peptides have similar detailed fragmentation representations across batches and wants to investigate inconsistent peptide patterns. peak_to_peak is the better fit for this fine-grained analysis of individual fragment relationships."
+     },
+     "qc": {
+       "w4": 0,
+       "pre_embedding": {
+         "section_header": "(Before remove_reporter_ions(..., label=\"tmt10\") )",
+         "critical": [],
+         "moderate": []
+       },
+       "post_embedding": {
+         "section_header": "(After remove_reporter_ions(..., label=\"tmt10\") )",
+         "critical": [
+           "LatentQCConfig (batch_col, peptide_col, min_batches_per_peptide, top_n_peptides_plot)",
+           "LatentSpaceQC.evaluate_peptide_cross_batch_consistency()"
+         ],
+         "moderate": [
+           "LatentSpaceQC.plot_projections(color_col=batch_col)",
+           "LatentSpaceQC.compute_shannon_entropies()",
+           "LatentSpaceQC.evaluate_silhouette_scores()",
+           "LatentSpaceQC.run_all()"
+         ]
+       },
+       "gt_reasoning": "Pre-embedding QCConfig is skipped. Post-embedding, LatentSpaceQC.evaluate_peptide_cross_batch_consistency() is critical because it directly quantifies per-peptide centroid and pairwise distances across batches (mean_dist_to_centroid, mean_pairwise_euclidean) to identify inconsistent peptides and plots top peptides on PC1/PC2—avoiding unnecessary full-suite diagnostics (run_all()) or batch-only checks (batch_effect_check) that cannot pinpoint individual inconsistent peptides.\n"
+     }
+   }
+ }
+]
+
+

@@ -1,0 +1,492 @@
+{
+  "preprocessing": [
+    {
+      "tool_id": "preprocessing.find_files",
+      "category": "file_handling",
+      "brief": "Find mzML files and matching mzid files in a folder."
+    },
+    {
+      "tool_id": "preprocessing.open_maybe_gzip",
+      "category": "file_handling",
+      "brief": "Open plain or gzipped files."
+    },
+    {
+      "tool_id": "preprocessing.read_raw_spectra",
+      "category": "reading_mzml",
+      "brief": "Stream unfiltered raw spectrum entries from an mzML file."
+    },
+    {
+      "tool_id": "preprocessing.extract_spectrum_id",
+      "category": "reading_mzml",
+      "brief": "Extract spectrum ID string from a raw spectrum entry."
+    },
+    {
+      "tool_id": "preprocessing.parse_scan_number",
+      "category": "reading_mzml",
+      "brief": "Parse scan/batch/plex number from a spectrum ID."
+    },
+    {
+      "tool_id": "preprocessing.extract_precursor_mz",
+      "category": "reading_mzml",
+      "brief": "Extract precursor ion m/z (or None if absent)."
+    },
+    {
+      "tool_id": "preprocessing.extract_precursor_charge",
+      "category": "reading_mzml",
+      "brief": "Extract precursor ion charge (or None if absent)."
+    },
+    {
+      "tool_id": "preprocessing.extract_assay_type",
+      "category": "reading_mzml",
+      "brief": "Infer assay type (global, phospho, or acetyl) from file path."
+    },
+    {
+      "tool_id": "preprocessing.extract_retention_time",
+      "category": "reading_mzml",
+      "brief": "Extract retention time in seconds from a raw spectrum."
+    },
+    {
+      "tool_id": "preprocessing.extract_peak_arrays",
+      "category": "reading_mzml",
+      "brief": "Extract m/z-sorted fragment peak m/z and intensity arrays."
+    },
+    {
+      "tool_id": "preprocessing.create_spectrum",
+      "category": "reading_mzml",
+      "brief": "Build a Spectrum object from a raw spectrum entry."
+    },
+    {
+      "tool_id": "preprocessing.load_spectra",
+      "category": "reading_mzml",
+      "brief": "Load all MS2 spectra with precursor info from an mzML file."
+    },
+    {
+      "tool_id": "preprocessing.read_raw_psms",
+      "category": "reading_mzid",
+      "brief": "Read all raw PSM identification entries from an mzid file."
+    },
+    {
+      "tool_id": "preprocessing.extract_psm_spectrum_id",
+      "category": "reading_mzid",
+      "brief": "Extract spectrum ID from a raw PSM for mzML matching."
+    },
+    {
+      "tool_id": "preprocessing.extract_peptide_sequence",
+      "category": "reading_mzid",
+      "brief": "Extract peptide sequence from a raw PSM."
+    },
+    {
+      "tool_id": "preprocessing.extract_peptide_mods",
+      "category": "reading_mzid",
+      "brief": "Extract variable peptide modifications from a raw PSM."
+    },
+    {
+      "tool_id": "preprocessing.extract_psm_charge",
+      "category": "reading_mzid",
+      "brief": "Extract charge state from a raw PSM."
+    },
+    {
+      "tool_id": "preprocessing.extract_psm_q_value",
+      "category": "reading_mzid",
+      "brief": "Extract q-value (FDR) from a raw PSM."
+    },
+    {
+      "tool_id": "preprocessing.extract_is_decoy",
+      "category": "reading_mzid",
+      "brief": "Check whether a raw PSM is a decoy hit."
+    },
+    {
+      "tool_id": "preprocessing.load_psm_identifications",
+      "category": "reading_mzid",
+      "brief": "Load filtered PSM identifications from an mzid file into a DataFrame."
+    },
+    {
+      "tool_id": "preprocessing.filter_valid_precursor",
+      "category": "spectrum_filtering",
+      "brief": "Remove spectra with missing or invalid precursor m/z or charge."
+    },
+    {
+      "tool_id": "preprocessing.filter_min_peaks",
+      "category": "spectrum_filtering",
+      "brief": "Remove spectra with fewer than min_peaks fragment peaks."
+    },
+    {
+      "tool_id": "preprocessing.compute_neutral_mass",
+      "category": "spectrum_filtering",
+      "brief": "Calculate neutral mass from precursor m/z and charge."
+    },
+    {
+      "tool_id": "preprocessing.normalize_retention_time",
+      "category": "spectrum_filtering",
+      "brief": "Normalize retention times across runs for comparability."
+    },
+    {
+      "tool_id": "preprocessing.get_reporter_channels",
+      "category": "reporter_ions",
+      "brief": "Return reporter ion channel names and m/z values for a labelling kit."
+    },
+    {
+      "tool_id": "preprocessing.remove_reporter_ions",
+      "category": "reporter_ions",
+      "brief": "Remove TMT/iTRAQ reporter ion peaks from a spectrum."
+    },
+    {
+      "tool_id": "preprocessing.filter_mz_range",
+      "category": "peak_cleaning",
+      "brief": "Keep only fragment peaks within [mz_min, mz_max]."
+    },
+    {
+      "tool_id": "preprocessing.remove_precursor_peak",
+      "category": "peak_cleaning",
+      "brief": "Remove fragment peaks close to the precursor m/z."
+    },
+    {
+      "tool_id": "preprocessing.remove_noise_peaks",
+      "category": "peak_cleaning",
+      "brief": "Remove weak noise peaks below a relative intensity threshold."
+    },
+    {
+      "tool_id": "preprocessing.keep_top_n_peaks",
+      "category": "peak_cleaning",
+      "brief": "Keep the n strongest fragment peaks sorted by m/z."
+    },
+    {
+      "tool_id": "preprocessing.normalize_intensity",
+      "category": "intensity_scaling",
+      "brief": "Scale peak intensities to a comparable range."
+    },
+    {
+      "tool_id": "preprocessing.transform_intensity",
+      "category": "intensity_scaling",
+      "brief": "Apply nonlinear transform (sqrt, log1p, log2, cube_root) to peak intensities."
+    },
+    {
+      "tool_id": "preprocessing.bin_spectrum",
+      "category": "model_input_preparation",
+      "brief": "Convert spectrum peaks into a fixed-length binned vector."
+    },
+    {
+      "tool_id": "preprocessing.compute_peak_features",
+      "category": "model_input_preparation",
+      "brief": "Compute exact peak position features, stride cell index, and padding mask."
+    },
+    {
+      "tool_id": "preprocessing.collate_model_inputs",
+      "category": "model_input_preparation",
+      "brief": "Stack per-spectrum arrays into batch arrays for the model."
+    },
+    {
+      "tool_id": "preprocessing.split_by_file",
+      "category": "model_input_preparation",
+      "brief": "Split file paths into train/val/test sets without file leakage."
+    }
+  ],
+  "qc_pre_embedding": [
+    {
+      "tool_id": "qc_pre_embedding.plot_intra_batch",
+      "category": "plotting",
+      "brief": "Plot scan-level reference intensity and rolling average for the first run."
+    },
+    {
+      "tool_id": "qc_pre_embedding.plot_primary_boxplot",
+      "category": "plotting",
+      "brief": "Plot log10 reference intensity boxplots across primary batch or fraction groups."
+    },
+    {
+      "tool_id": "qc_pre_embedding.plot_run_order_loess",
+      "category": "plotting",
+      "brief": "Plot run-order or fraction signal drift with LOESS smoothing overlays."
+    },
+    {
+      "tool_id": "qc_pre_embedding.plot_violin_box",
+      "category": "plotting",
+      "brief": "Plot combined violin and narrow boxplot distributions of reference channel."
+    },
+    {
+      "tool_id": "qc_pre_embedding.plot_density_and_histograms",
+      "category": "plotting",
+      "brief": "Plot overlaid KDE density curves and faceted histograms of scan-level log intensity."
+    },
+    {
+      "tool_id": "qc_pre_embedding.plot_bar_median_ratio",
+      "category": "plotting",
+      "brief": "Plot dual-axis MS2 scan count bars with Median_Log2_Ratio line overlay."
+    },
+    {
+      "tool_id": "qc_pre_embedding.plot_pairwise_and_ma",
+      "category": "plotting",
+      "brief": "Plot pairwise scatterplots and MA plots with LOESS trends from aligned_df."
+    },
+    {
+      "tool_id": "qc_pre_embedding.plot_correlation_heatmap",
+      "category": "plotting",
+      "brief": "Plot pairwise Pearson correlation heatmap across batches or fractions."
+    },
+    {
+      "tool_id": "qc_pre_embedding.plot_batch_fraction_heatmap",
+      "category": "plotting",
+      "brief": "Plot 2D (Batch x Fraction) diverging heatmap of Median_Log2_Ratio."
+    }
+  ],
+  "qc_post_embedding": [
+    {
+      "tool_id": "qc_post_embedding.LatentQCResult.summary",
+      "category": "orchestrator",
+      "brief": "Compile flat dictionary of headline scalar QC metrics."
+    },
+    {
+      "tool_id": "qc_post_embedding.LatentSpaceQC.pca",
+      "category": "orchestrator",
+      "brief": "Cached full PCA of self.embeddings."
+    },
+    {
+      "tool_id": "qc_post_embedding.LatentSpaceQC._factor",
+      "category": "orchestrator",
+      "brief": "Extract a validated 1D string array for a metadata column."
+    },
+    {
+      "tool_id": "qc_post_embedding.LatentSpaceQC.plot_projections",
+      "category": "orchestrator",
+      "brief": "Compute and plot 2D projections (PCA/UMAP/t-SNE) colored by metadata."
+    },
+    {
+      "tool_id": "qc_post_embedding.LatentSpaceQC.evaluate_tmt131_negative_control",
+      "category": "orchestrator",
+      "brief": "Evaluate batch separation among TMT-131-dominant spectra."
+    },
+    {
+      "tool_id": "qc_post_embedding.LatentSpaceQC.run_pvca",
+      "category": "orchestrator",
+      "brief": "Run PVCA for batch and optional secondary factor."
+    },
+    {
+      "tool_id": "qc_post_embedding.LatentSpaceQC.run_kruskal_wallis_pcs",
+      "category": "orchestrator",
+      "brief": "Run Kruskal-Wallis H-tests per PC against batch and optional biology."
+    },
+    {
+      "tool_id": "qc_post_embedding.LatentSpaceQC.compute_shannon_entropies",
+      "category": "orchestrator",
+      "brief": "Compute activation entropy and k-NN batch-mixing entropy."
+    },
+    {
+      "tool_id": "qc_post_embedding.LatentSpaceQC.evaluate_peptide_cross_batch_consistency",
+      "category": "orchestrator",
+      "brief": "Measure how tightly identical peptides cluster across batches."
+    },
+    {
+      "tool_id": "qc_post_embedding.LatentSpaceQC.evaluate_silhouette_scores",
+      "category": "orchestrator",
+      "brief": "Compute batch and optional biology silhouette scores."
+    },
+    {
+      "tool_id": "qc_post_embedding.LatentSpaceQC.evaluate_pca_batch_variance",
+      "category": "orchestrator",
+      "brief": "Calculate share of each PC's variance captured by batch."
+    },
+    {
+      "tool_id": "qc_post_embedding.LatentSpaceQC.run_all",
+      "category": "orchestrator",
+      "brief": "Execute all applicable latent-space QC diagnostics and save CSVs."
+    },
+    {
+      "tool_id": "qc_post_embedding.PCAResult.n_components",
+      "category": "core_metrics",
+      "brief": "Return number of principal components in PCAResult."
+    },
+    {
+      "tool_id": "qc_post_embedding.TMT131Result.summary",
+      "category": "core_metrics",
+      "brief": "Return scalar reporting metrics for TMT-131 negative control."
+    },
+    {
+      "tool_id": "qc_post_embedding.EntropyResult.summary",
+      "category": "core_metrics",
+      "brief": "Return mean vector activation and k-NN batch-mixing entropies."
+    },
+    {
+      "tool_id": "qc_post_embedding._umap_2d",
+      "category": "core_metrics",
+      "brief": "Project an array to 2D using UMAP."
+    },
+    {
+      "tool_id": "qc_post_embedding._silhouette_score_safe",
+      "category": "core_metrics",
+      "brief": "Compute Euclidean silhouette score safely (NaN on invalid labels)."
+    },
+    {
+      "tool_id": "qc_post_embedding.fit_pca",
+      "category": "core_metrics",
+      "brief": "Fit full PCA with min(N, D) components on embeddings."
+    },
+    {
+      "tool_id": "qc_post_embedding.project_2d",
+      "category": "core_metrics",
+      "brief": "Project selected embedding rows to 2D via PCA, UMAP, or t-SNE."
+    },
+    {
+      "tool_id": "qc_post_embedding.evaluate_tmt131",
+      "category": "core_metrics",
+      "brief": "Compute batch silhouette and 2D projection for TMT-131-dominant spectra."
+    },
+    {
+      "tool_id": "qc_post_embedding.compute_pvca",
+      "category": "core_metrics",
+      "brief": "Compute weighted PVCA variance proportions across leading PCs."
+    },
+    {
+      "tool_id": "qc_post_embedding.kruskal_wallis_pcs",
+      "category": "core_metrics",
+      "brief": "Run Kruskal-Wallis H-tests for each PC against batch and optional biology."
+    },
+    {
+      "tool_id": "qc_post_embedding.compute_shannon_entropies",
+      "category": "core_metrics",
+      "brief": "Compute per-vector activation entropy and k-NN batch-mixing entropy."
+    },
+    {
+      "tool_id": "qc_post_embedding.peptide_cross_batch_consistency",
+      "category": "core_metrics",
+      "brief": "Compute centroid and pairwise Euclidean distances for multi-batch peptides."
+    },
+    {
+      "tool_id": "qc_post_embedding.silhouette_scores",
+      "category": "core_metrics",
+      "brief": "Compute silhouette scores for batch and optional biology on top PCs / full space."
+    },
+    {
+      "tool_id": "qc_post_embedding.pca_batch_variance",
+      "category": "core_metrics",
+      "brief": "Compute within-PC R-squared and total variance % captured by batch."
+    },
+    {
+      "tool_id": "qc_post_embedding.plot_projections",
+      "category": "plotting",
+      "brief": "Draw side-by-side 2D scatter plots for each projection method."
+    },
+    {
+      "tool_id": "qc_post_embedding.plot_tmt131",
+      "category": "plotting",
+      "brief": "Draw 2D scatter plot of TMT-131-dominant spectra colored by batch."
+    },
+    {
+      "tool_id": "qc_post_embedding.plot_pvca",
+      "category": "plotting",
+      "brief": "Draw bar chart of weighted variance proportions per PVCA factor."
+    },
+    {
+      "tool_id": "qc_post_embedding.plot_kruskal_wallis",
+      "category": "plotting",
+      "brief": "Plot -log10(p) of Kruskal-Wallis test across PCs."
+    },
+    {
+      "tool_id": "qc_post_embedding.plot_entropies",
+      "category": "plotting",
+      "brief": "Draw side-by-side KDE histograms of activation and k-NN batch-mixing entropies."
+    },
+    {
+      "tool_id": "qc_post_embedding.plot_peptide_consistency",
+      "category": "plotting",
+      "brief": "Draw PC1/PC2 scatter plot of top peptides across batches."
+    },
+    {
+      "tool_id": "qc_post_embedding.plot_silhouette",
+      "category": "plotting",
+      "brief": "Draw violin plots of per-sample silhouette scores for batch and optional biology."
+    },
+    {
+      "tool_id": "qc_post_embedding.plot_pca_batch_variance",
+      "category": "plotting",
+      "brief": "Draw overlaid bar chart of total PC variance vs. batch-captured variance."
+    }
+  ],
+  "representation_models": [
+    {
+      "tool_id": "representation_models.SpecVAE",
+      "category": "embedding_model",
+      "brief": "Self-supervised Variational Autoencoder for batch-robust clustering and multi-neighbor PSM/PTM retrieval."
+    },
+    {
+      "tool_id": "representation_models.VanillaAE",
+      "category": "embedding_model",
+      "brief": "Lightweight deterministic autoencoder baseline with sharper Top-1 modification-class separation."
+    },
+    {
+      "tool_id": "representation_models.PeakToPeak",
+      "category": "embedding_model",
+      "brief": "Highest-performing, most efficient model for deep, fine-grained spectral analysis and PSM Recall@5."
+    },
+    {
+      "tool_id": "representation_models.Spectrum2Vec",
+      "category": "embedding_model",
+      "brief": "Mid-tier binned m/z model stronger than autoencoders for general analysis."
+    }
+  ],
+  "explainability": [
+    {
+      "tool_id": "explainability.embedding_map",
+      "category": "latent_space",
+      "brief": "Project spectrum embeddings to 2D colored by batch, assay, charge, and precursor m/z."
+    },
+    {
+      "tool_id": "explainability.cluster_report",
+      "category": "latent_space",
+      "brief": "Cluster embeddings with HDBSCAN and report cluster counts, noise, and separation."
+    },
+    {
+      "tool_id": "explainability.batch_effect_check",
+      "category": "latent_space",
+      "brief": "Check whether embeddings group by TMT batch vs. biology using silhouette, PVCA, and PERMANOVA."
+    },
+    {
+      "tool_id": "explainability.dimension_profile",
+      "category": "latent_space",
+      "brief": "Correlate each of the 256 embedding dimensions with spectrum properties."
+    },
+    {
+      "tool_id": "explainability.neighbour_lookup",
+      "category": "latent_space",
+      "brief": "Find nearest-neighbor spectra in embedding space for a chosen query spectrum."
+    },
+    {
+      "tool_id": "explainability.probe_report",
+      "category": "latent_space",
+      "brief": "Compare saved probe results across feature sets (embedding, raw bins, metadata) without training."
+    },
+    {
+      "tool_id": "explainability.retrieval_check",
+      "category": "latent_space",
+      "brief": "Measure peptide-identity Recall@k overall, per assay type, and per batch."
+    },
+    {
+      "tool_id": "explainability.embedding_health",
+      "category": "latent_space",
+      "brief": "Measure embedding utilization: dead dimensions, participation ratio, and PCA variance share."
+    },
+    {
+      "tool_id": "explainability.occlusion_heatmap",
+      "category": "transformer_explanation",
+      "brief": "Measure probe score drop when occluding sliding spectrum regions."
+    },
+    {
+      "tool_id": "explainability.attribution_heatmap",
+      "category": "transformer_explanation",
+      "brief": "Compute Integrated Gradients and Shapley importance per spectrum bin/region."
+    },
+    {
+      "tool_id": "explainability.attention_map",
+      "category": "transformer_explanation",
+      "brief": "Visualize pooling attention weights across spectrum regions."
+    },
+    {
+      "tool_id": "explainability.faithfulness_check",
+      "category": "transformer_explanation",
+      "brief": "Test whether removing explanation-highlighted regions drops score more than random regions."
+    },
+    {
+      "tool_id": "explainability.chemistry_check",
+      "category": "transformer_explanation",
+      "brief": "Test enrichment of known phospho/acetyl neutral losses and marker ions in top peaks."
+    }
+  ]
+}

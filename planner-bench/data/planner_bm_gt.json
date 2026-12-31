@@ -1,0 +1,2041 @@
+[
+  {
+    "id": "case_01",
+    "inputs": {
+      "query": "I've got zipped mzML and mzid files from a breast cancer proteomics study. We used TMT 10-plex, with 12 batches and around 20 fractions per batch. I wanna generate embeddings and check whether the batches are separating too much. Also, before removing the TMT reporter peaks, I need to understand whether the reference-channel intensities are consistent across batches. Can you run the usual checks and help me see the batch effects?"
+    },
+    "outputs": {
+      "mode": "auto",
+      "iteration": 1,
+      "triggered_by": "user_query",
+      "plan_rationale": "The user wants to check TMT 10-plex reference-channel consistency across 12 batches x 20 fractions prior to reporter-ion removal, generate general-purpose spectral embeddings, and assess post-embedding batch effects. We run initial preprocessing and reporter-channel lookup first, execute pre-embedding QC while reporter peaks are intact, complete reporter removal and spectrum binning, encode with vanilla_ae (or spectrum2vec as a moderate alternative), and run the full LatentSpaceQC diagnostic suite.",
+      "steps": [
+        {
+          "step_id": "step_1",
+          "stage": "preprocessing",
+          "depends_on": [],
+          "subtask": "Discover and load compressed mzML/mzid files, filter invalid precursors, and retrieve TMT 10-plex reporter channels prior to pre-embedding QC",
+          "tools_used": {
+            "critical": [
+              {
+                "id": "P1",
+                "tool": "find_files",
+                "args": {},
+                "inputs": {
+                  "base_path": "data.base_path"
+                },
+                "outputs": [
+                  "files"
+                ]
+              },
+              {
+                "id": "P2",
+                "tool": "open_maybe_gzip",
+                "args": {},
+                "inputs": {
+                  "file_path": "P1.files.mzml_path"
+                },
+                "outputs": [
+                  "file"
+                ]
+              },
+              {
+                "id": "P3",
+                "tool": "load_spectra",
+                "args": {},
+                "inputs": {
+                  "file_path": "P1.files.mzml_path"
+                },
+                "outputs": [
+                  "spectra"
+                ]
+              },
+              {
+                "id": "P4",
+                "tool": "filter_valid_precursor",
+                "args": {},
+                "inputs": {
+                  "spectra": "P3.spectra"
+                },
+                "outputs": [
+                  "spectra"
+                ]
+              },
+              {
+                "id": "P5",
+                "tool": "get_reporter_channels",
+                "args": {
+                  "label": "tmt10"
+                },
+                "inputs": {},
+                "outputs": [
+                  "channels"
+                ]
+              }
+            ],
+            "moderate": [
+              {
+                "id": "P_M1",
+                "tool": "filter_min_peaks",
+                "args": {
+                  "min_peaks": 10
+                },
+                "inputs": {
+                  "spectra": "P4.spectra"
+                },
+                "outputs": [
+                  "spectra"
+                ]
+              },
+              {
+                "id": "P_M2",
+                "tool": "normalize_retention_time",
+                "args": {
+                  "method": "per_file_minmax"
+                },
+                "inputs": {
+                  "spectra": "P4.spectra"
+                },
+                "outputs": [
+                  "spectra"
+                ]
+              }
+            ]
+          },
+          "step_rationale": "Critical: discover mzML/mzid pairs, open gzipped files, load MS2 spectra, filter invalid precursors, and identify TMT 10-plex reporter channels while reporter peaks are still intact for pre-embedding QC. Moderate: filter_min_peaks and normalize_retention_time can optionally be applied here."
+        },
+        {
+          "step_id": "step_2",
+          "stage": "qc",
+          "depends_on": [
+            "step_1"
+          ],
+          "subtask": "Pre-embedding QC: evaluate TMT 10-plex reference-channel intensity consistency across 12 batches and 20 fractions before reporter-ion removal",
+          "tools_used": {
+            "critical": [
+              {
+                "id": "Q1",
+                "tool": "QCConfig",
+                "args": {
+                  "num_batches": 12,
+                  "num_fractions": 20,
+                  "ref_mz": 131.13818,
+                  "tolerance_da": 0.005,
+                  "plots": [
+                    "batch_fraction_heatmap",
+                    "run_order_loess"
+                  ]
+                },
+                "inputs": {
+                  "channels": "P5.channels"
+                },
+                "outputs": [
+                  "qc_config"
+                ]
+              },
+              {
+                "id": "Q2",
+                "tool": "QCResult",
+                "args": {},
+                "inputs": {
+                  "spectra": "P4.spectra",
+                  "config": "Q1.qc_config"
+                },
+                "outputs": [
+                  "qc_result",
+                  "run_summary_df",
+                  "scan_data_df",
+                  "aligned_df"
+                ]
+              },
+              {
+                "id": "Q3",
+                "tool": "plot_batch_fraction_heatmap",
+                "args": {
+                  "num_batches": 12,
+                  "num_fractions": 20
+                },
+                "inputs": {
+                  "run_summary_df": "Q2.run_summary_df"
+                },
+                "outputs": [
+                  "fig"
+                ]
+              },
+              {
+                "id": "Q4",
+                "tool": "plot_run_order_loess",
+                "args": {
+                  "num_batches": 12,
+                  "num_fractions": 20
+                },
+                "inputs": {
+                  "run_summary_df": "Q2.run_summary_df"
+                },
+                "outputs": [
+                  "figures"
+                ]
+              }
+            ],
+            "moderate": [
+              {
+                "id": "Q_M1",
+                "tool": "plot_primary_boxplot",
+                "args": {
+                  "group_col": "batch",
+                  "group_title": "Batch"
+                },
+                "inputs": {
+                  "df": "Q2.scan_data_df"
+                },
+                "outputs": [
+                  "fig"
+                ]
+              },
+              {
+                "id": "Q_M2",
+                "tool": "plot_violin_box",
+                "args": {
+                  "group_col": "batch",
+                  "group_title": "Batch"
+                },
+                "inputs": {
+                  "df": "Q2.scan_data_df"
+                },
+                "outputs": [
+                  "fig"
+                ]
+              },
+              {
+                "id": "Q_M3",
+                "tool": "plot_density_and_histograms",
+                "args": {
+                  "group_col": "batch",
+                  "group_title": "Batch"
+                },
+                "inputs": {
+                  "df": "Q2.scan_data_df"
+                },
+                "outputs": [
+                  "figures"
+                ]
+              },
+              {
+                "id": "Q_M4",
+                "tool": "plot_pairwise_and_ma",
+                "args": {
+                  "group_title": "Batch"
+                },
+                "inputs": {
+                  "aligned_df": "Q2.aligned_df"
+                },
+                "outputs": [
+                  "figures"
+                ]
+              },
+              {
+                "id": "Q_M5",
+                "tool": "plot_correlation_heatmap",
+                "args": {
+                  "group_title": "Batch"
+                },
+                "inputs": {
+                  "aligned_df": "Q2.aligned_df"
+                },
+                "outputs": [
+                  "fig"
+                ]
+              },
+              {
+                "id": "Q_M6",
+                "tool": "plot_intra_batch",
+                "args": {},
+                "inputs": {
+                  "df": "Q2.scan_data_df"
+                },
+                "outputs": [
+                  "fig"
+                ]
+              }
+            ]
+          },
+          "step_rationale": "Pre-embedding QC must run before remove_reporter_ions(label='tmt10'). plot_batch_fraction_heatmap and plot_run_order_loess are critical over plot_intra_batch because 12 batches x 20 fractions require 2D batch-by-fraction and within-batch drift views."
+        },
+        {
+          "step_id": "step_3",
+          "stage": "preprocessing",
+          "depends_on": [
+            "step_1",
+            "step_2"
+          ],
+          "subtask": "Remove TMT 10-plex reporter ions and bin spectra for model input",
+          "tools_used": {
+            "critical": [
+              {
+                "id": "P6",
+                "tool": "remove_reporter_ions",
+                "args": {
+                  "label": "tmt10"
+                },
+                "inputs": {
+                  "spectrum": "P4.spectra"
+                },
+                "outputs": [
+                  "spectra"
+                ]
+              },
+              {
+                "id": "P7",
+                "tool": "bin_spectrum",
+                "args": {
+                  "mz_min": 105.0,
+                  "mz_max": 2000.0,
+                  "bin_width": 1.000579
+                },
+                "inputs": {
+                  "spectrum": "P6.spectra"
+                },
+                "outputs": [
+                  "binned"
+                ]
+              }
+            ],
+            "moderate": [
+              {
+                "id": "P_M3",
+                "tool": "filter_mz_range",
+                "args": {
+                  "mz_min": 105.0,
+                  "mz_max": 2000.0
+                },
+                "inputs": {
+                  "spectrum": "P6.spectra"
+                },
+                "outputs": [
+                  "spectra"
+                ]
+              },
+              {
+                "id": "P_M4",
+                "tool": "normalize_intensity",
+                "args": {
+                  "method": "base_peak"
+                },
+                "inputs": {
+                  "spectrum": "P6.spectra"
+                },
+                "outputs": [
+                  "spectra"
+                ]
+              }
+            ]
+          },
+          "step_rationale": "After pre-embedding QC, remove TMT 10-plex reporter ions so they do not bias fragment embeddings, and bin spectra as required by the vanilla_ae model. Optional m/z filtering and intensity normalization are available as moderate steps."
+        },
+        {
+          "step_id": "step_4",
+          "stage": "representation_learning",
+          "depends_on": [
+            "step_3"
+          ],
+          "subtask": "Generate general-purpose spectral embeddings",
+          "tools_used": {
+            "critical": [
+              {
+                "id": "R1",
+                "tool": "generate_embeddings",
+                "args": {
+                  "model": "vanilla_ae"
+                },
+                "inputs": {
+                  "binned": "P7.binned"
+                },
+                "outputs": [
+                  "embeddings"
+                ]
+              }
+            ],
+            "moderate": [
+              {
+                "id": "R_M1",
+                "tool": "generate_embeddings",
+                "args": {
+                  "model": "spectrum2vec"
+                },
+                "inputs": {
+                  "binned": "P7.binned"
+                },
+                "outputs": [
+                  "embeddings"
+                ]
+              }
+            ]
+          },
+          "step_rationale": "A general batch-QC and embedding objective does not require fine-grained peak-to-peak modeling. vanilla_ae (binned) is the critical general-purpose choice; spectrum2vec (binned_peak) is a moderate alternative."
+        },
+        {
+          "step_id": "step_5",
+          "stage": "qc",
+          "depends_on": [
+            "step_4"
+          ],
+          "subtask": "Post-embedding QC: run full latent-space batch-effect diagnostic suite",
+          "tools_used": {
+            "critical": [
+              {
+                "id": "Q5",
+                "tool": "LatentQCConfig",
+                "args": {
+                  "batch_col": "batch",
+                  "peptide_col": "peptide",
+                  "projection_methods": [
+                    "pca",
+                    "umap",
+                    "tsne"
+                  ]
+                },
+                "inputs": {},
+                "outputs": [
+                  "latent_qc_config"
+                ]
+              },
+              {
+                "id": "Q6",
+                "tool": "LatentSpaceQC.run_all",
+                "args": {},
+                "inputs": {
+                  "embeddings": "R1.embeddings",
+                  "config": "Q5.latent_qc_config"
+                },
+                "outputs": [
+                  "result"
+                ]
+              },
+              {
+                "id": "Q7",
+                "tool": "LatentQCResult.summary",
+                "args": {},
+                "inputs": {
+                  "result": "Q6.result"
+                },
+                "outputs": [
+                  "summary"
+                ]
+              }
+            ],
+            "moderate": [
+              {
+                "id": "Q_M7",
+                "tool": "LatentSpaceQC.plot_projections",
+                "args": {},
+                "inputs": {
+                  "embeddings": "R1.embeddings"
+                },
+                "outputs": [
+                  "projections"
+                ]
+              },
+              {
+                "id": "Q_M8",
+                "tool": "LatentSpaceQC.run_pvca",
+                "args": {},
+                "inputs": {
+                  "embeddings": "R1.embeddings"
+                },
+                "outputs": [
+                  "result"
+                ]
+              },
+              {
+                "id": "Q_M9",
+                "tool": "LatentSpaceQC.evaluate_silhouette_scores",
+                "args": {},
+                "inputs": {
+                  "embeddings": "R1.embeddings"
+                },
+                "outputs": [
+                  "result"
+                ]
+              },
+              {
+                "id": "Q_M10",
+                "tool": "LatentSpaceQC.compute_shannon_entropies",
+                "args": {},
+                "inputs": {
+                  "embeddings": "R1.embeddings"
+                },
+                "outputs": [
+                  "result"
+                ]
+              },
+              {
+                "id": "Q_M11",
+                "tool": "LatentSpaceQC.run_kruskal_wallis_pcs",
+                "args": {},
+                "inputs": {
+                  "embeddings": "R1.embeddings"
+                },
+                "outputs": [
+                  "kw_df"
+                ]
+              },
+              {
+                "id": "Q_M12",
+                "tool": "LatentSpaceQC.evaluate_pca_batch_variance",
+                "args": {},
+                "inputs": {
+                  "embeddings": "R1.embeddings"
+                },
+                "outputs": [
+                  "df"
+                ]
+              },
+              {
+                "id": "Q_M13",
+                "tool": "LatentSpaceQC.evaluate_peptide_cross_batch_consistency",
+                "args": {},
+                "inputs": {
+                  "embeddings": "R1.embeddings"
+                },
+                "outputs": [
+                  "result"
+                ]
+              },
+              {
+                "id": "Q_M14",
+                "tool": "LatentSpaceQC.evaluate_tmt131_negative_control",
+                "args": {},
+                "inputs": {
+                  "embeddings": "R1.embeddings"
+                },
+                "outputs": [
+                  "result"
+                ]
+              }
+            ]
+          },
+          "step_rationale": "LatentSpaceQC.run_all() executes the full proteomics QC suite (k-NN batch-mixing entropy, per-PC Kruskal-Wallis, TMT-131 negative control, and mzid-backed peptide consistency) using a single cached PCA, summarized via LatentQCResult.summary(). Individual LatentSpaceQC methods are listed as moderate."
+        }
+      ]
+    }
+  },
+  {
+    "id": "case_02",
+    "inputs": {
+      "query": "I've got zipped mzML and mzid files from a global proteomics run, and we used TMT 10-plex. I just need a quick 2D view of the spectra, coloured by precursor charge, to see whether anything obvious is going on. No need for a deep fragmentation study or a big report \u2014 just a straightforward embedding and visual check."
+    },
+    "outputs": {
+      "mode": "auto",
+      "iteration": 1,
+      "triggered_by": "user_query",
+      "plan_rationale": "The user wants a quick, straightforward 2D visualization of TMT 10-plex global proteomics spectra colored by precursor charge without pre-embedding QC or heavy statistical reports. We preprocess compressed mzML/mzid files (loading PSMs for precursor charge metadata), remove TMT 10-plex reporter ions, bin spectra, generate embeddings with vanilla_ae, and plot 2D projections colored by charge.",
+      "steps": [
+        {
+          "step_id": "step_1",
+          "stage": "preprocessing",
+          "depends_on": [],
+          "subtask": "Discover and load compressed mzML/mzid files, load PSMs for charge metadata, filter valid precursors, remove TMT 10-plex reporter ions, and bin spectra",
+          "tools_used": {
+            "critical": [
+              {
+                "id": "P1",
+                "tool": "find_files",
+                "args": {},
+                "inputs": {
+                  "base_path": "data.base_path"
+                },
+                "outputs": [
+                  "files"
+                ]
+              },
+              {
+                "id": "P2",
+                "tool": "open_maybe_gzip",
+                "args": {},
+                "inputs": {
+                  "file_path": "P1.files.mzml_path"
+                },
+                "outputs": [
+                  "file"
+                ]
+              },
+              {
+                "id": "P3",
+                "tool": "load_spectra",
+                "args": {},
+                "inputs": {
+                  "file_path": "P1.files.mzml_path"
+                },
+                "outputs": [
+                  "spectra"
+                ]
+              },
+              {
+                "id": "P4",
+                "tool": "load_psm_identifications",
+                "args": {
+                  "q_threshold": 0.01,
+                  "rank": 1,
+                  "exclude_decoys": true
+                },
+                "inputs": {
+                  "mzid_path": "P1.files.mzid_path",
+                  "file_name": "P1.files.file_name"
+                },
+                "outputs": [
+                  "psms"
+                ]
+              },
+              {
+                "id": "P5",
+                "tool": "filter_valid_precursor",
+                "args": {},
+                "inputs": {
+                  "spectra": "P3.spectra"
+                },
+                "outputs": [
+                  "spectra"
+                ]
+              },
+              {
+                "id": "P6",
+                "tool": "remove_reporter_ions",
+                "args": {
+                  "label": "tmt10"
+                },
+                "inputs": {
+                  "spectrum": "P5.spectra"
+                },
+                "outputs": [
+                  "spectra"
+                ]
+              },
+              {
+                "id": "P7",
+                "tool": "bin_spectrum",
+                "args": {
+                  "mz_min": 105.0,
+                  "mz_max": 2000.0,
+                  "bin_width": 1.000579
+                },
+                "inputs": {
+                  "spectrum": "P6.spectra"
+                },
+                "outputs": [
+                  "binned"
+                ]
+              }
+            ],
+            "moderate": [
+              {
+                "id": "P_M1",
+                "tool": "filter_min_peaks",
+                "args": {
+                  "min_peaks": 10
+                },
+                "inputs": {
+                  "spectra": "P5.spectra"
+                },
+                "outputs": [
+                  "spectra"
+                ]
+              },
+              {
+                "id": "P_M2",
+                "tool": "filter_mz_range",
+                "args": {
+                  "mz_min": 105.0,
+                  "mz_max": 2000.0
+                },
+                "inputs": {
+                  "spectrum": "P6.spectra"
+                },
+                "outputs": [
+                  "spectra"
+                ]
+              },
+              {
+                "id": "P_M3",
+                "tool": "normalize_intensity",
+                "args": {
+                  "method": "base_peak"
+                },
+                "inputs": {
+                  "spectrum": "P6.spectra"
+                },
+                "outputs": [
+                  "spectra"
+                ]
+              }
+            ]
+          },
+          "step_rationale": "Critical: discover files, read compressed mzML data, load MS2 spectra and PSM identifications (useful for precursor charge metadata), filter invalid precursors, remove TMT 10-plex reporter ions, and bin spectra for vanilla_ae. Pre-embedding QC is skipped as no reference-channel check is requested."
+        },
+        {
+          "step_id": "step_2",
+          "stage": "representation_learning",
+          "depends_on": [
+            "step_1"
+          ],
+          "subtask": "Generate general-purpose spectral embeddings for quick visualization",
+          "tools_used": {
+            "critical": [
+              {
+                "id": "R1",
+                "tool": "generate_embeddings",
+                "args": {
+                  "model": "vanilla_ae"
+                },
+                "inputs": {
+                  "binned": "P7.binned"
+                },
+                "outputs": [
+                  "embeddings"
+                ]
+              }
+            ],
+            "moderate": [
+              {
+                "id": "R_M1",
+                "tool": "generate_embeddings",
+                "args": {
+                  "model": "spectrum2vec"
+                },
+                "inputs": {
+                  "binned": "P7.binned"
+                },
+                "outputs": [
+                  "embeddings"
+                ]
+              }
+            ]
+          },
+          "step_rationale": "The request is for a quick, general-purpose 2D visualization rather than detailed fragment-level analysis. vanilla_ae (binned) is the critical choice; spectrum2vec (binned_peak) is a moderate alternative."
+        },
+        {
+          "step_id": "step_3",
+          "stage": "qc",
+          "depends_on": [
+            "step_2"
+          ],
+          "subtask": "Post-embedding QC: generate 2D projection colored by precursor charge",
+          "tools_used": {
+            "critical": [
+              {
+                "id": "Q1",
+                "tool": "LatentQCConfig",
+                "args": {
+                  "projection_methods": [
+                    "pca",
+                    "umap"
+                  ],
+                  "max_projection_points": 50000
+                },
+                "inputs": {},
+                "outputs": [
+                  "latent_qc_config"
+                ]
+              },
+              {
+                "id": "Q2",
+                "tool": "LatentSpaceQC.plot_projections",
+                "args": {
+                  "color_col": "charge"
+                },
+                "inputs": {
+                  "embeddings": "R1.embeddings",
+                  "metadata": "P4.psms",
+                  "config": "Q1.latent_qc_config"
+                },
+                "outputs": [
+                  "projections"
+                ]
+              }
+            ],
+            "moderate": [
+              {
+                "id": "Q_M1",
+                "tool": "LatentSpaceQC.pca",
+                "args": {},
+                "inputs": {
+                  "embeddings": "R1.embeddings"
+                },
+                "outputs": [
+                  "pca"
+                ]
+              },
+              {
+                "id": "Q_M2",
+                "tool": "project_2d",
+                "args": {
+                  "method": "umap",
+                  "random_state": 42
+                },
+                "inputs": {
+                  "embeddings": "R1.embeddings",
+                  "pca": "Q_M1.pca"
+                },
+                "outputs": [
+                  "coords_2d"
+                ]
+              },
+              {
+                "id": "Q_M3",
+                "tool": "plot_projections",
+                "args": {
+                  "color_label": "charge"
+                },
+                "inputs": {
+                  "projections": "Q_M2.coords_2d"
+                },
+                "outputs": [
+                  "fig"
+                ]
+              }
+            ]
+          },
+          "step_rationale": "Pre-embedding QCConfig is skipped since no reference-channel check is needed. Post-embedding, LatentSpaceQC.plot_projections(color_col='charge') directly produces the requested 2D charge-colored visual check while avoiding heavy statistical/clustering reports."
+        }
+      ]
+    }
+  },
+  {
+    "id": "case_03",
+    "inputs": {
+      "query": "I have zipped mzML and mzid files from a global proteomics experiment using TMT 11-plex. A lot of the spectra seem pretty noisy, with weak background peaks mixed in with the useful fragments. I still want general-purpose embeddings for QC and clustering, but I'd like to clean up the obvious noise first. What would be a sensible workflow?"
+    },
+    "outputs": {
+      "mode": "auto",
+      "iteration": 1,
+      "triggered_by": "user_query",
+      "plan_rationale": "The user has noisy TMT 11-plex global proteomics spectra and wants noise cleaning prior to general-purpose embeddings for QC and clustering. We preprocess the compressed files with mandatory precursor removal, TMT 11-plex reporter removal, m/z filtering, noise peak removal, and binning; encode with vanilla_ae; run LatentSpaceQC.run_all() for QC diagnostics; and run cluster_report to satisfy the explicit clustering requirement.",
+      "steps": [
+        {
+          "step_id": "step_1",
+          "stage": "preprocessing",
+          "depends_on": [],
+          "subtask": "Discover and load compressed spectra, clean precursor/TMT-11 reporter/noise peaks, filter m/z range, and bin spectra",
+          "tools_used": {
+            "critical": [
+              {
+                "id": "P1",
+                "tool": "find_files",
+                "args": {},
+                "inputs": {
+                  "base_path": "data.base_path"
+                },
+                "outputs": [
+                  "files"
+                ]
+              },
+              {
+                "id": "P2",
+                "tool": "open_maybe_gzip",
+                "args": {},
+                "inputs": {
+                  "file_path": "P1.files.mzml_path"
+                },
+                "outputs": [
+                  "file"
+                ]
+              },
+              {
+                "id": "P3",
+                "tool": "load_spectra",
+                "args": {},
+                "inputs": {
+                  "file_path": "P1.files.mzml_path"
+                },
+                "outputs": [
+                  "spectra"
+                ]
+              },
+              {
+                "id": "P4",
+                "tool": "filter_valid_precursor",
+                "args": {},
+                "inputs": {
+                  "spectra": "P3.spectra"
+                },
+                "outputs": [
+                  "spectra"
+                ]
+              },
+              {
+                "id": "P5",
+                "tool": "remove_precursor_peak",
+                "args": {
+                  "tolerance": 1.5,
+                  "unit": "Da"
+                },
+                "inputs": {
+                  "spectrum": "P4.spectra"
+                },
+                "outputs": [
+                  "spectra"
+                ]
+              },
+              {
+                "id": "P6",
+                "tool": "filter_min_peaks",
+                "args": {
+                  "min_peaks": 10
+                },
+                "inputs": {
+                  "spectra": "P5.spectra"
+                },
+                "outputs": [
+                  "spectra"
+                ]
+              },
+              {
+                "id": "P7",
+                "tool": "remove_reporter_ions",
+                "args": {
+                  "label": "tmt11"
+                },
+                "inputs": {
+                  "spectrum": "P6.spectra"
+                },
+                "outputs": [
+                  "spectra"
+                ]
+              },
+              {
+                "id": "P8",
+                "tool": "filter_mz_range",
+                "args": {
+                  "mz_min": 105.0,
+                  "mz_max": 2000.0
+                },
+                "inputs": {
+                  "spectrum": "P7.spectra"
+                },
+                "outputs": [
+                  "spectra"
+                ]
+              },
+              {
+                "id": "P9",
+                "tool": "remove_noise_peaks",
+                "args": {
+                  "min_relative_intensity": 0.01
+                },
+                "inputs": {
+                  "spectrum": "P8.spectra"
+                },
+                "outputs": [
+                  "spectra"
+                ]
+              },
+              {
+                "id": "P10",
+                "tool": "bin_spectrum",
+                "args": {
+                  "mz_min": 105.0,
+                  "mz_max": 2000.0,
+                  "bin_width": 1.000579
+                },
+                "inputs": {
+                  "spectrum": "P9.spectra"
+                },
+                "outputs": [
+                  "binned"
+                ]
+              }
+            ],
+            "moderate": [
+              {
+                "id": "P_M1",
+                "tool": "keep_top_n_peaks",
+                "args": {
+                  "n": 500
+                },
+                "inputs": {
+                  "spectrum": "P9.spectra"
+                },
+                "outputs": [
+                  "spectra"
+                ]
+              },
+              {
+                "id": "P_M2",
+                "tool": "normalize_intensity",
+                "args": {
+                  "method": "base_peak"
+                },
+                "inputs": {
+                  "spectrum": "P9.spectra"
+                },
+                "outputs": [
+                  "spectra"
+                ]
+              },
+              {
+                "id": "P_M3",
+                "tool": "transform_intensity",
+                "args": {
+                  "method": "sqrt"
+                },
+                "inputs": {
+                  "spectrum": "P9.spectra"
+                },
+                "outputs": [
+                  "spectra"
+                ]
+              }
+            ]
+          },
+          "step_rationale": "Critical: load compressed MS2 spectra, remove invalid precursors, precursor peaks, low-peak spectra, TMT 11-plex reporter ions (label='tmt11'), out-of-range peaks, and weak background noise peaks before binning for vanilla_ae. Moderate: keep_top_n_peaks, normalize_intensity, and transform_intensity are optional because aggressive filtering may remove useful fragments."
+        },
+        {
+          "step_id": "step_2",
+          "stage": "representation_learning",
+          "depends_on": [
+            "step_1"
+          ],
+          "subtask": "Generate general-purpose spectral embeddings for QC and clustering",
+          "tools_used": {
+            "critical": [
+              {
+                "id": "R1",
+                "tool": "generate_embeddings",
+                "args": {
+                  "model": "vanilla_ae"
+                },
+                "inputs": {
+                  "binned": "P10.binned"
+                },
+                "outputs": [
+                  "embeddings"
+                ]
+              }
+            ],
+            "moderate": [
+              {
+                "id": "R_M1",
+                "tool": "generate_embeddings",
+                "args": {
+                  "model": "spectrum2vec"
+                },
+                "inputs": {
+                  "binned": "P10.binned"
+                },
+                "outputs": [
+                  "embeddings"
+                ]
+              }
+            ]
+          },
+          "step_rationale": "The goal is general-purpose QC and clustering rather than detailed peak-to-peak fragment analysis. vanilla_ae (binned) is the critical model choice; spectrum2vec (binned_peak) is a moderate alternative."
+        },
+        {
+          "step_id": "step_3",
+          "stage": "qc",
+          "depends_on": [
+            "step_2"
+          ],
+          "subtask": "Post-embedding QC: run general-purpose latent-space QC diagnostics",
+          "tools_used": {
+            "critical": [
+              {
+                "id": "Q1",
+                "tool": "LatentQCConfig",
+                "args": {},
+                "inputs": {},
+                "outputs": [
+                  "latent_qc_config"
+                ]
+              },
+              {
+                "id": "Q2",
+                "tool": "LatentSpaceQC.run_all",
+                "args": {},
+                "inputs": {
+                  "embeddings": "R1.embeddings",
+                  "config": "Q1.latent_qc_config"
+                },
+                "outputs": [
+                  "result"
+                ]
+              },
+              {
+                "id": "Q3",
+                "tool": "LatentQCResult.summary",
+                "args": {},
+                "inputs": {
+                  "result": "Q2.result"
+                },
+                "outputs": [
+                  "summary"
+                ]
+              }
+            ],
+            "moderate": [
+              {
+                "id": "Q_M1",
+                "tool": "LatentSpaceQC.plot_projections",
+                "args": {},
+                "inputs": {
+                  "embeddings": "R1.embeddings"
+                },
+                "outputs": [
+                  "projections"
+                ]
+              },
+              {
+                "id": "Q_M2",
+                "tool": "LatentSpaceQC.evaluate_silhouette_scores",
+                "args": {},
+                "inputs": {
+                  "embeddings": "R1.embeddings"
+                },
+                "outputs": [
+                  "result"
+                ]
+              },
+              {
+                "id": "Q_M3",
+                "tool": "LatentSpaceQC.compute_shannon_entropies",
+                "args": {},
+                "inputs": {
+                  "embeddings": "R1.embeddings"
+                },
+                "outputs": [
+                  "result"
+                ]
+              },
+              {
+                "id": "Q_M4",
+                "tool": "LatentSpaceQC.run_pvca",
+                "args": {},
+                "inputs": {
+                  "embeddings": "R1.embeddings"
+                },
+                "outputs": [
+                  "result"
+                ]
+              }
+            ]
+          },
+          "step_rationale": "Pre-embedding QCConfig is skipped. Post-embedding, LatentSpaceQC.run_all() and LatentQCResult.summary() provide comprehensive general-purpose QC diagnostics."
+        },
+        {
+          "step_id": "step_4",
+          "stage": "explainability",
+          "depends_on": [
+            "step_2"
+          ],
+          "subtask": "Cluster embeddings and generate cluster quality report",
+          "tools_used": {
+            "critical": [
+              {
+                "id": "E1",
+                "tool": "cluster_report",
+                "args": {},
+                "inputs": {
+                  "data": "R1.embeddings"
+                },
+                "outputs": [
+                  "result"
+                ]
+              }
+            ],
+            "moderate": []
+          },
+          "step_rationale": "cluster_report satisfies the user's explicit clustering requirement, which LatentSpaceQC does not perform."
+        }
+      ]
+    }
+  },
+  {
+    "id": "case_04",
+    "inputs": {
+      "query": "I have mzML and mzid files from a TMT 10-plex study with 8 batches and 25 fractions per batch. The retention times vary quite a bit between runs, and I've also noticed signal drift through the run order. I wanna account for these differences and check how the reference-channel signal changes across runs. After that, I'd like to generate embeddings and see whether similar spectra are grouped together in the embedding space. Can you plan a workflow for this?"
+    },
+    "outputs": {
+      "mode": "auto",
+      "iteration": 1,
+      "triggered_by": "user_query",
+      "plan_rationale": "The user has uncompressed TMT 10-plex mzML/mzid files across 8 batches x 25 fractions with RT variation and run-order signal drift, and wants to inspect reference-channel drift before generating embeddings to check whether similar spectra group together. We run initial preprocessing with RT normalization and reporter-channel lookup, execute RT-aligned pre-embedding QC, complete reporter removal and dual (binned + peak) feature extraction, encode with spectrum2vec, and include optional post-embedding QC.",
+      "steps": [
+        {
+          "step_id": "step_1",
+          "stage": "preprocessing",
+          "depends_on": [],
+          "subtask": "Locate and load uncompressed mzML/mzid files, filter spectra, normalize retention times, and get TMT 10-plex reporter channels prior to pre-embedding QC",
+          "tools_used": {
+            "critical": [
+              {
+                "id": "P1",
+                "tool": "find_files",
+                "args": {},
+                "inputs": {
+                  "base_path": "data.base_path"
+                },
+                "outputs": [
+                  "files"
+                ]
+              },
+              {
+                "id": "P2",
+                "tool": "load_spectra",
+                "args": {},
+                "inputs": {
+                  "file_path": "P1.files.mzml_path"
+                },
+                "outputs": [
+                  "spectra"
+                ]
+              },
+              {
+                "id": "P3",
+                "tool": "load_psm_identifications",
+                "args": {
+                  "q_threshold": 0.01,
+                  "rank": 1,
+                  "exclude_decoys": true
+                },
+                "inputs": {
+                  "mzid_path": "P1.files.mzid_path",
+                  "file_name": "P1.files.file_name"
+                },
+                "outputs": [
+                  "psms"
+                ]
+              },
+              {
+                "id": "P4",
+                "tool": "filter_valid_precursor",
+                "args": {},
+                "inputs": {
+                  "spectra": "P2.spectra"
+                },
+                "outputs": [
+                  "spectra"
+                ]
+              },
+              {
+                "id": "P5",
+                "tool": "filter_min_peaks",
+                "args": {
+                  "min_peaks": 10
+                },
+                "inputs": {
+                  "spectra": "P4.spectra"
+                },
+                "outputs": [
+                  "spectra"
+                ]
+              },
+              {
+                "id": "P6",
+                "tool": "normalize_retention_time",
+                "args": {
+                  "method": "per_file_minmax"
+                },
+                "inputs": {
+                  "spectra": "P5.spectra"
+                },
+                "outputs": [
+                  "spectra"
+                ]
+              },
+              {
+                "id": "P7",
+                "tool": "get_reporter_channels",
+                "args": {
+                  "label": "tmt10"
+                },
+                "inputs": {},
+                "outputs": [
+                  "channels"
+                ]
+              }
+            ],
+            "moderate": []
+          },
+          "step_rationale": "Critical: locate and load uncompressed spectra and PSM identifications (for peptide sequences to assess grouping of similar spectra), filter invalid precursors and low-peak spectra, normalize retention times for run-to-run RT variation, and get TMT 10-plex reporter channels before pre-embedding QC."
+        },
+        {
+          "step_id": "step_2",
+          "stage": "qc",
+          "depends_on": [
+            "step_1"
+          ],
+          "subtask": "Pre-embedding QC: assess reference-channel run-order drift and RT-aligned cross-run similarity across 8 batches x 25 fractions",
+          "tools_used": {
+            "critical": [
+              {
+                "id": "Q1",
+                "tool": "QCConfig",
+                "args": {
+                  "num_batches": 8,
+                  "num_fractions": 25,
+                  "ref_mz": 131.13818,
+                  "tolerance_da": 0.005,
+                  "alignment_mode": "rt_bins",
+                  "n_alignment_bins": 50,
+                  "plots": [
+                    "run_order_loess",
+                    "batch_fraction_heatmap",
+                    "pairwise_and_ma",
+                    "correlation_heatmap"
+                  ]
+                },
+                "inputs": {
+                  "channels": "P7.channels"
+                },
+                "outputs": [
+                  "qc_config"
+                ]
+              },
+              {
+                "id": "Q2",
+                "tool": "QCResult",
+                "args": {},
+                "inputs": {
+                  "spectra": "P6.spectra",
+                  "config": "Q1.qc_config"
+                },
+                "outputs": [
+                  "qc_result",
+                  "run_summary_df",
+                  "scan_data_df",
+                  "aligned_df",
+                  "primary_summary_df"
+                ]
+              },
+              {
+                "id": "Q3",
+                "tool": "plot_run_order_loess",
+                "args": {
+                  "num_batches": 8,
+                  "num_fractions": 25
+                },
+                "inputs": {
+                  "run_summary_df": "Q2.run_summary_df"
+                },
+                "outputs": [
+                  "figures"
+                ]
+              },
+              {
+                "id": "Q4",
+                "tool": "plot_batch_fraction_heatmap",
+                "args": {
+                  "num_batches": 8,
+                  "num_fractions": 25
+                },
+                "inputs": {
+                  "run_summary_df": "Q2.run_summary_df"
+                },
+                "outputs": [
+                  "fig"
+                ]
+              },
+              {
+                "id": "Q5",
+                "tool": "plot_pairwise_and_ma",
+                "args": {
+                  "alignment_label": "rt_bins",
+                  "group_title": "Batch"
+                },
+                "inputs": {
+                  "aligned_df": "Q2.aligned_df"
+                },
+                "outputs": [
+                  "figures"
+                ]
+              },
+              {
+                "id": "Q6",
+                "tool": "plot_correlation_heatmap",
+                "args": {
+                  "alignment_label": "rt_bins",
+                  "group_title": "Batch"
+                },
+                "inputs": {
+                  "aligned_df": "Q2.aligned_df"
+                },
+                "outputs": [
+                  "fig"
+                ]
+              }
+            ],
+            "moderate": [
+              {
+                "id": "Q_M1",
+                "tool": "plot_bar_median_ratio",
+                "args": {
+                  "label_col": "batch",
+                  "group_title": "Batch"
+                },
+                "inputs": {
+                  "primary_summary_df": "Q2.primary_summary_df"
+                },
+                "outputs": [
+                  "fig"
+                ]
+              },
+              {
+                "id": "Q_M2",
+                "tool": "plot_primary_boxplot",
+                "args": {
+                  "group_col": "batch",
+                  "group_title": "Batch"
+                },
+                "inputs": {
+                  "df": "Q2.scan_data_df"
+                },
+                "outputs": [
+                  "fig"
+                ]
+              },
+              {
+                "id": "Q_M3",
+                "tool": "plot_violin_box",
+                "args": {
+                  "group_col": "batch",
+                  "group_title": "Batch"
+                },
+                "inputs": {
+                  "df": "Q2.scan_data_df"
+                },
+                "outputs": [
+                  "fig"
+                ]
+              },
+              {
+                "id": "Q_M4",
+                "tool": "plot_density_and_histograms",
+                "args": {
+                  "group_col": "batch",
+                  "group_title": "Batch"
+                },
+                "inputs": {
+                  "df": "Q2.scan_data_df"
+                },
+                "outputs": [
+                  "figures"
+                ]
+              },
+              {
+                "id": "Q_M5",
+                "tool": "plot_intra_batch",
+                "args": {},
+                "inputs": {
+                  "df": "Q2.scan_data_df"
+                },
+                "outputs": [
+                  "fig"
+                ]
+              }
+            ]
+          },
+          "step_rationale": "Pre-embedding QCConfig must run before remove_reporter_ions(label='tmt10'). Configuring alignment_mode and n_alignment_bins builds QCResult.aligned_matrix using RT bins so plot_pairwise_and_ma and plot_correlation_heatmap can compare runs despite RT variation, while plot_run_order_loess and plot_batch_fraction_heatmap expose run-order drift and 8 x 25 batch-by-fraction shifts."
+        },
+        {
+          "step_id": "step_3",
+          "stage": "preprocessing",
+          "depends_on": [
+            "step_1",
+            "step_2"
+          ],
+          "subtask": "Remove TMT 10-plex reporter ions, filter m/z range, and prepare both binned and peak features for spectrum2vec",
+          "tools_used": {
+            "critical": [
+              {
+                "id": "P8",
+                "tool": "remove_reporter_ions",
+                "args": {
+                  "label": "tmt10"
+                },
+                "inputs": {
+                  "spectrum": "P6.spectra"
+                },
+                "outputs": [
+                  "spectra"
+                ]
+              },
+              {
+                "id": "P9",
+                "tool": "filter_mz_range",
+                "args": {
+                  "mz_min": 105.0,
+                  "mz_max": 2000.0
+                },
+                "inputs": {
+                  "spectrum": "P8.spectra"
+                },
+                "outputs": [
+                  "spectra"
+                ]
+              },
+              {
+                "id": "P10",
+                "tool": "bin_spectrum",
+                "args": {
+                  "mz_min": 105.0,
+                  "mz_max": 2000.0,
+                  "bin_width": 1.000579
+                },
+                "inputs": {
+                  "spectrum": "P9.spectra"
+                },
+                "outputs": [
+                  "binned"
+                ]
+              },
+              {
+                "id": "P11",
+                "tool": "compute_peak_features",
+                "args": {
+                  "mz_min": 105.0,
+                  "mz_max": 2000.0,
+                  "bin_width": 1.000579,
+                  "stride": 8,
+                  "max_peaks": 500
+                },
+                "inputs": {
+                  "spectrum": "P9.spectra"
+                },
+                "outputs": [
+                  "features",
+                  "stride_cell_index",
+                  "padding_mask"
+                ]
+              }
+            ],
+            "moderate": [
+              {
+                "id": "P_M1",
+                "tool": "remove_precursor_peak",
+                "args": {
+                  "tolerance": 1.5,
+                  "unit": "Da"
+                },
+                "inputs": {
+                  "spectrum": "P9.spectra"
+                },
+                "outputs": [
+                  "spectra"
+                ]
+              },
+              {
+                "id": "P_M2",
+                "tool": "normalize_intensity",
+                "args": {
+                  "method": "base_peak"
+                },
+                "inputs": {
+                  "spectrum": "P9.spectra"
+                },
+                "outputs": [
+                  "spectra"
+                ]
+              }
+            ]
+          },
+          "step_rationale": "After pre-embedding QC, remove TMT 10-plex reporter ions, restrict fragment m/z range, and compute both binned vectors (bin_spectrum) and peak features (compute_peak_features) required by spectrum2vec."
+        },
+        {
+          "step_id": "step_4",
+          "stage": "representation_learning",
+          "depends_on": [
+            "step_3"
+          ],
+          "subtask": "Generate hybrid binned-and-peak spectral embeddings using spectrum2vec",
+          "tools_used": {
+            "critical": [
+              {
+                "id": "R1",
+                "tool": "generate_embeddings",
+                "args": {
+                  "model": "spectrum2vec"
+                },
+                "inputs": {
+                  "binned": "P10.binned",
+                  "features": "P11.features",
+                  "stride_cell_index": "P11.stride_cell_index",
+                  "padding_mask": "P11.padding_mask"
+                },
+                "outputs": [
+                  "embeddings"
+                ]
+              }
+            ],
+            "moderate": []
+          },
+          "step_rationale": "spectrum2vec (binned_peak) combines binned spectral patterns with peak-level relationships, giving stronger spectral similarity grouping and recall than a pure binned model while staying suited for routine embedding and run-level QC."
+        },
+        {
+          "step_id": "step_5",
+          "stage": "qc",
+          "depends_on": [
+            "step_4"
+          ],
+          "subtask": "Post-embedding QC: optional latent-space visualization and diagnostics",
+          "tools_used": {
+            "critical": [],
+            "moderate": [
+              {
+                "id": "Q_M6",
+                "tool": "LatentSpaceQC.plot_projections",
+                "args": {},
+                "inputs": {
+                  "embeddings": "R1.embeddings",
+                  "metadata": "P3.psms"
+                },
+                "outputs": [
+                  "projections"
+                ]
+              },
+              {
+                "id": "Q_M7",
+                "tool": "LatentSpaceQC.run_all",
+                "args": {},
+                "inputs": {
+                  "embeddings": "R1.embeddings",
+                  "metadata": "P3.psms"
+                },
+                "outputs": [
+                  "result"
+                ]
+              }
+            ]
+          },
+          "step_rationale": "Post-embedding LatentSpaceQC is optional (moderate) since no formal latent-space batch diagnostic was explicitly requested, though plot_projections or run_all can help inspect spectral grouping."
+        }
+      ]
+    }
+  },
+  {
+    "id": "case_05",
+    "inputs": {
+      "query": "I have zipped mzML and mzid files from a phosphoproteomics experiment, labelled with TMTpro 16-plex. I'm trying to compare subtle fragmentation differences between phosphopeptides, especially how individual fragment peaks relate to one another. I'd also like to check whether the resulting embeddings have unwanted batch structure. We can spend extra time on the detailed analysis."
+    },
+    "outputs": {
+      "mode": "auto",
+      "iteration": 1,
+      "triggered_by": "user_query",
+      "plan_rationale": "The user wants a detailed phosphoproteomics analysis of subtle fragment-peak relationships on TMTpro 16-plex zipped mzML/mzid files alongside post-embedding batch-structure checks. We preprocess compressed spectra and PSMs, remove TMTpro 16-plex reporter ions, extract peak features, encode with peak_to_peak, run the full LatentSpaceQC suite, and run phospho-targeted transformer explainability tools.",
+      "steps": [
+        {
+          "step_id": "step_1",
+          "stage": "preprocessing",
+          "depends_on": [],
+          "subtask": "Discover and load compressed mzML/mzid files, load PSMs, filter spectra, remove TMTpro 16-plex reporter ions, and extract peak features for peak_to_peak",
+          "tools_used": {
+            "critical": [
+              {
+                "id": "P1",
+                "tool": "find_files",
+                "args": {},
+                "inputs": {
+                  "base_path": "data.base_path"
+                },
+                "outputs": [
+                  "files"
+                ]
+              },
+              {
+                "id": "P2",
+                "tool": "open_maybe_gzip",
+                "args": {},
+                "inputs": {
+                  "file_path": "P1.files.mzml_path"
+                },
+                "outputs": [
+                  "file"
+                ]
+              },
+              {
+                "id": "P3",
+                "tool": "load_spectra",
+                "args": {},
+                "inputs": {
+                  "file_path": "P1.files.mzml_path"
+                },
+                "outputs": [
+                  "spectra"
+                ]
+              },
+              {
+                "id": "P4",
+                "tool": "load_psm_identifications",
+                "args": {
+                  "q_threshold": 0.01,
+                  "rank": 1,
+                  "exclude_decoys": true
+                },
+                "inputs": {
+                  "mzid_path": "P1.files.mzid_path",
+                  "file_name": "P1.files.file_name"
+                },
+                "outputs": [
+                  "psms"
+                ]
+              },
+              {
+                "id": "P5",
+                "tool": "filter_valid_precursor",
+                "args": {},
+                "inputs": {
+                  "spectra": "P3.spectra"
+                },
+                "outputs": [
+                  "spectra"
+                ]
+              },
+              {
+                "id": "P6",
+                "tool": "filter_min_peaks",
+                "args": {
+                  "min_peaks": 10
+                },
+                "inputs": {
+                  "spectra": "P5.spectra"
+                },
+                "outputs": [
+                  "spectra"
+                ]
+              },
+              {
+                "id": "P7",
+                "tool": "remove_reporter_ions",
+                "args": {
+                  "label": "tmtpro16"
+                },
+                "inputs": {
+                  "spectrum": "P6.spectra"
+                },
+                "outputs": [
+                  "spectra"
+                ]
+              },
+              {
+                "id": "P8",
+                "tool": "compute_peak_features",
+                "args": {
+                  "mz_min": 105.0,
+                  "mz_max": 2000.0,
+                  "bin_width": 1.000579,
+                  "stride": 8,
+                  "max_peaks": 500
+                },
+                "inputs": {
+                  "spectrum": "P7.spectra"
+                },
+                "outputs": [
+                  "features",
+                  "stride_cell_index",
+                  "padding_mask"
+                ]
+              }
+            ],
+            "moderate": [
+              {
+                "id": "P_M1",
+                "tool": "filter_mz_range",
+                "args": {
+                  "mz_min": 105.0,
+                  "mz_max": 2000.0
+                },
+                "inputs": {
+                  "spectrum": "P7.spectra"
+                },
+                "outputs": [
+                  "spectra"
+                ]
+              },
+              {
+                "id": "P_M2",
+                "tool": "remove_precursor_peak",
+                "args": {
+                  "tolerance": 1.5,
+                  "unit": "Da"
+                },
+                "inputs": {
+                  "spectrum": "P7.spectra"
+                },
+                "outputs": [
+                  "spectra"
+                ]
+              },
+              {
+                "id": "P_M3",
+                "tool": "remove_noise_peaks",
+                "args": {
+                  "min_relative_intensity": 0.01
+                },
+                "inputs": {
+                  "spectrum": "P7.spectra"
+                },
+                "outputs": [
+                  "spectra"
+                ]
+              },
+              {
+                "id": "P_M4",
+                "tool": "normalize_intensity",
+                "args": {
+                  "method": "base_peak"
+                },
+                "inputs": {
+                  "spectrum": "P7.spectra"
+                },
+                "outputs": [
+                  "spectra"
+                ]
+              },
+              {
+                "id": "P_M5",
+                "tool": "transform_intensity",
+                "args": {
+                  "method": "sqrt"
+                },
+                "inputs": {
+                  "spectrum": "P7.spectra"
+                },
+                "outputs": [
+                  "spectra"
+                ]
+              }
+            ]
+          },
+          "step_rationale": "Critical: read compressed mzML/mzid files, load spectra and PSMs (to identify phosphopeptides), filter invalid precursors and low-peak spectra, remove TMTpro 16-plex reporter ions (label='tmtpro16'), and compute peak features for peak_to_peak. Moderate cleaning/scaling steps should be applied conservatively so informative phosphopeptide fragments are preserved."
+        },
+        {
+          "step_id": "step_2",
+          "stage": "representation_learning",
+          "depends_on": [
+            "step_1"
+          ],
+          "subtask": "Generate fine-grained peak-to-peak spectral embeddings",
+          "tools_used": {
+            "critical": [
+              {
+                "id": "R1",
+                "tool": "generate_embeddings",
+                "args": {
+                  "model": "peak_to_peak"
+                },
+                "inputs": {
+                  "features": "P8.features",
+                  "stride_cell_index": "P8.stride_cell_index",
+                  "padding_mask": "P8.padding_mask"
+                },
+                "outputs": [
+                  "embeddings"
+                ]
+              }
+            ],
+            "moderate": []
+          },
+          "step_rationale": "The request explicitly focuses on subtle phosphopeptide fragmentation differences and relationships among individual fragment peaks, and the user accepts extra compute time; peak_to_peak is designed for this."
+        },
+        {
+          "step_id": "step_3",
+          "stage": "qc",
+          "depends_on": [
+            "step_2"
+          ],
+          "subtask": "Post-embedding QC: evaluate unwanted batch structure across embeddings",
+          "tools_used": {
+            "critical": [
+              {
+                "id": "Q1",
+                "tool": "LatentQCConfig",
+                "args": {
+                  "batch_col": "batch",
+                  "peptide_col": "peptide",
+                  "bio_col": "bio_group",
+                  "projection_methods": [
+                    "pca",
+                    "umap",
+                    "tsne"
+                  ]
+                },
+                "inputs": {},
+                "outputs": [
+                  "latent_qc_config"
+                ]
+              },
+              {
+                "id": "Q2",
+                "tool": "LatentSpaceQC.run_all",
+                "args": {},
+                "inputs": {
+                  "embeddings": "R1.embeddings",
+                  "metadata": "P4.psms",
+                  "config": "Q1.latent_qc_config"
+                },
+                "outputs": [
+                  "result"
+                ]
+              },
+              {
+                "id": "Q3",
+                "tool": "LatentQCResult.summary",
+                "args": {},
+                "inputs": {
+                  "result": "Q2.result"
+                },
+                "outputs": [
+                  "summary"
+                ]
+              }
+            ],
+            "moderate": [
+              {
+                "id": "Q_M1",
+                "tool": "LatentSpaceQC.plot_projections",
+                "args": {},
+                "inputs": {
+                  "embeddings": "R1.embeddings"
+                },
+                "outputs": [
+                  "projections"
+                ]
+              },
+              {
+                "id": "Q_M2",
+                "tool": "LatentSpaceQC.run_pvca",
+                "args": {},
+                "inputs": {
+                  "embeddings": "R1.embeddings"
+                },
+                "outputs": [
+                  "result"
+                ]
+              },
+              {
+                "id": "Q_M3",
+                "tool": "LatentSpaceQC.evaluate_silhouette_scores",
+                "args": {},
+                "inputs": {
+                  "embeddings": "R1.embeddings"
+                },
+                "outputs": [
+                  "result"
+                ]
+              },
+              {
+                "id": "Q_M4",
+                "tool": "LatentSpaceQC.compute_shannon_entropies",
+                "args": {},
+                "inputs": {
+                  "embeddings": "R1.embeddings"
+                },
+                "outputs": [
+                  "result"
+                ]
+              },
+              {
+                "id": "Q_M5",
+                "tool": "LatentSpaceQC.run_kruskal_wallis_pcs",
+                "args": {},
+                "inputs": {
+                  "embeddings": "R1.embeddings"
+                },
+                "outputs": [
+                  "kw_df"
+                ]
+              },
+              {
+                "id": "Q_M6",
+                "tool": "LatentSpaceQC.evaluate_pca_batch_variance",
+                "args": {},
+                "inputs": {
+                  "embeddings": "R1.embeddings"
+                },
+                "outputs": [
+                  "df"
+                ]
+              },
+              {
+                "id": "Q_M7",
+                "tool": "LatentSpaceQC.evaluate_peptide_cross_batch_consistency",
+                "args": {},
+                "inputs": {
+                  "embeddings": "R1.embeddings"
+                },
+                "outputs": [
+                  "result"
+                ]
+              }
+            ]
+          },
+          "step_rationale": "Pre-embedding QCConfig is skipped since no reference-channel check was requested. Post-embedding, LatentSpaceQC.run_all() runs the full batch diagnostic suite (k-NN entropy, Kruskal-Wallis, PVCA, silhouette, and mzid-backed peptide consistency) in a single cached pass."
+        },
+        {
+          "step_id": "step_4",
+          "stage": "explainability",
+          "depends_on": [
+            "step_2"
+          ],
+          "subtask": "Explain subtle phosphopeptide fragmentation and fragment-peak importance",
+          "tools_used": {
+            "critical": [
+              {
+                "id": "E1",
+                "tool": "attention_map",
+                "args": {
+                  "target": "phospho"
+                },
+                "inputs": {
+                  "embeddings": "R1.embeddings"
+                },
+                "outputs": [
+                  "result"
+                ]
+              },
+              {
+                "id": "E2",
+                "tool": "attribution_heatmap",
+                "args": {
+                  "target": "phospho"
+                },
+                "inputs": {
+                  "embeddings": "R1.embeddings"
+                },
+                "outputs": [
+                  "result"
+                ]
+              },
+              {
+                "id": "E3",
+                "tool": "occlusion_heatmap",
+                "args": {
+                  "target": "phospho"
+                },
+                "inputs": {
+                  "embeddings": "R1.embeddings"
+                },
+                "outputs": [
+                  "result"
+                ]
+              },
+              {
+                "id": "E4",
+                "tool": "chemistry_check",
+                "args": {
+                  "target": "phospho"
+                },
+                "inputs": {
+                  "embeddings": "R1.embeddings"
+                },
+                "outputs": [
+                  "result"
+                ]
+              }
+            ],
+            "moderate": []
+          },
+          "step_rationale": "attention_map, attribution_heatmap (Integrated Gradients/Shapley), occlusion_heatmap, and chemistry_check with target='phospho' directly probe which spectral regions and known phospho neutral losses/marker ions drive the peak_to_peak representations."
+        }
+      ]
+    }
+  }
+]

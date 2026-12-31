@@ -1,0 +1,174 @@
+{
+  "RawSpectrum": {
+    "kit": "preprocessing",
+    "description": "One spectrum entry as returned by the mzML reader (dict).",
+    "fields": {
+      "raw": "dict"
+    }
+  },
+  "Spectrum": {
+    "kit": "preprocessing",
+    "description": "Parsed MS spectrum container built by create_spectrum.",
+    "fields": {
+      "spectrum_id": "str",
+      "file_name": "str",
+      "scan_number": "int",
+      "ms_level": "int",
+      "precursor_mz": "float",
+      "charge": "int | None",
+      "rt_sec": "float",
+      "rt_norm": "float | None",
+      "mz": "np.ndarray[float64]",
+      "intensity": "np.ndarray[float32]"
+    }
+  },
+  "RawPSM": {
+    "kit": "preprocessing",
+    "description": "One identification entry as returned by the mzid reader (dict).",
+    "fields": {
+      "raw": "dict"
+    }
+  },
+  "QCConfig": {
+    "kit": "qc_pre_embedding",
+    "description": "Immutable configuration for TMT reference channel quality control (pre-embedding).",
+    "fields": {
+      "num_batches": "int (Number of experimental batches/plexes to evaluate)",
+      "num_fractions": "int (Number of chromatographic fractions per batch)",
+      "ref_mz": "float (Theoretical target m/z of the common reference channel)",
+      "tolerance_da": "float (Mass-to-charge extraction window in Daltons)",
+      "alignment_mode": "str (Matrix alignment strategy when no quantitative matrix is provided)",
+      "n_alignment_bins": "int (Number of quantile percentiles or retention-time bins)",
+      "plots": "tuple[str, ...] (Sequence of plot keys to generate)",
+      "output_dir": "Path | None (Optional directory where figures and summary CSVs are saved)",
+      "file_prefix": "str (Prefix prepended to saved artifact filenames)",
+      "save_tables": "bool (Whether to write summary/scan DataFrames to output_dir)",
+      "dpi": "int (Resolution used when saving figures to disk)"
+    }
+  },
+  "QCResult": {
+    "kit": "qc_pre_embedding",
+    "description": "Container holding computed pre-embedding QC tables, optional aligned matrix, and figures.",
+    "fields": {
+      "scan_data": "pd.DataFrame (Filtered scan-level DataFrame with log intensities and labels)",
+      "run_summary": "pd.DataFrame (Complete (num_batches * num_fractions) run summary table)",
+      "batch_summary": "pd.DataFrame (Batch-level summary table pooled across fractions)",
+      "aligned_matrix": "pd.DataFrame | None (Optional aligned matrix used for pairwise, MA, and correlation plots)",
+      "alignment_description": "str | None (Label describing how aligned_matrix was constructed)",
+      "figures": "dict[str, Figure | list[Figure]] (Mapping from plot identifier to generated Matplotlib figures)"
+    }
+  },
+  "LatentQCConfig": {
+    "kit": "qc_post_embedding",
+    "description": "Immutable configuration for latent-space batch-effect diagnostics post-embedding.",
+    "fields": {
+      "latent_dim": "int | None (Expected embedding dimensionality)",
+      "batch_col": "str (Metadata column holding the batch label)",
+      "bio_col": "str (Metadata column with the biological class, optional)",
+      "secondary_col": "str | None (Secondary PVCA factor)",
+      "secondary_fallback_col": "str | None (Fallback PVCA factor)",
+      "quality_col": "str",
+      "tmt131_col": "str (Optional boolean column flagging TMT-131-dominant spectra)",
+      "peptide_col": "str (Optional column with peptide identifiers)",
+      "projection_methods": "tuple[str, ...] (Any of 'pca', 'umap', 'tsne')",
+      "max_projection_points": "int (Maximum number of points drawn in 2D projections)",
+      "tmt131_use_umap": "bool (Use UMAP for the TMT-131 control plot)",
+      "pvca_var_threshold": "float (Cumulative PCA variance used to choose PCs for PVCA)",
+      "k_neighbors": "int (Neighbourhood size for k-NN batch-mixing entropy)",
+      "n_entropy_bins": "int (Histogram bins for per-vector activation entropy)",
+      "n_top_pcs": "int (Number of leading PCs used for silhouette scores)",
+      "min_batches_per_peptide": "int (Minimum batches a peptide must appear in)",
+      "top_n_peptides_plot": "int (Number of peptides shown in the consistency plot)",
+      "random_state": "int (Seed for PCA, UMAP, t-SNE and subsampling)",
+      "output_dir": "Path | None (Directory for figures and CSV tables)",
+      "dpi": "int (Resolution used when saving figures)",
+      "keep_figures": "bool"
+    }
+  },
+  "PCAResult": {
+    "kit": "qc_post_embedding",
+    "description": "PCA scores and explained variance ratios.",
+    "fields": {
+      "scores": "np.ndarray",
+      "explained_variance_ratio": "np.ndarray"
+    }
+  },
+  "TMT131Result": {
+    "kit": "qc_post_embedding",
+    "description": "Results of TMT-131-dominant negative control batch evaluation.",
+    "fields": {
+      "coords_2d": "np.ndarray",
+      "batches": "np.ndarray",
+      "projection": "str",
+      "n_spectra": "int",
+      "batch_silhouette": "float"
+    }
+  },
+  "PVCAResult": {
+    "kit": "qc_post_embedding",
+    "description": "Principal Variance Component Analysis weighted variance proportions.",
+    "fields": {
+      "proportions": "pd.Series",
+      "n_pcs_used": "int",
+      "cumulative_variance": "float"
+    }
+  },
+  "EntropyResult": {
+    "kit": "qc_post_embedding",
+    "description": "Per-vector activation entropy and normalized k-NN batch-mixing entropy.",
+    "fields": {
+      "vector_entropies": "np.ndarray",
+      "knn_entropies": "np.ndarray",
+      "k_neighbors": "int"
+    }
+  },
+  "SilhouetteResult": {
+    "kit": "qc_post_embedding",
+    "description": "Per-sample and summary silhouette scores for batch and optional biology.",
+    "fields": {
+      "batch_samples": "np.ndarray",
+      "bio_samples": "np.ndarray | None",
+      "n_top_pcs": "int",
+      "summary": "dict[str, float]"
+    }
+  },
+  "LatentQCResult": {
+    "kit": "qc_post_embedding",
+    "description": "Combined output container from LatentSpaceQC.run_all().",
+    "fields": {
+      "pca": "PCAResult",
+      "projections": "dict[str, dict[str, np.ndarray]]",
+      "tmt131": "TMT131Result | None",
+      "pvca": "PVCAResult",
+      "kruskal_wallis": "pd.DataFrame",
+      "entropies": "EntropyResult",
+      "peptide_consistency": "pd.DataFrame | None",
+      "silhouette": "SilhouetteResult",
+      "pca_batch_variance": "pd.DataFrame",
+      "figures": "dict[str, Figure]"
+    }
+  },
+  "LatentData": {
+    "kit": "explainability",
+    "description": "Embedding matrix, metadata, and train/val/test split indices for explainability tools.",
+    "fields": {
+      "embeddings": "ndarray (N, 256)",
+      "metadata": "DataFrame (N rows)",
+      "split_indices": "dict (train, val, test)"
+    }
+  },
+  "ToolResult": {
+    "kit": "explainability",
+    "description": "Standardized result container returned by all explainability tools.",
+    "fields": {
+      "tool": "str",
+      "status": "str",
+      "message": "str",
+      "summary": "dict",
+      "tables": "dict of DataFrame",
+      "figures": "dict of figures",
+      "caveats": "tuple",
+      "parameters": "dict"
+    }
+  }
+}

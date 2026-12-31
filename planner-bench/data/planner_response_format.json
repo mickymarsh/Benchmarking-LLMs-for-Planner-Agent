@@ -1,0 +1,170 @@
+{
+  "mode": "auto",
+  "iteration": 1,
+  "triggered_by": "user_query",
+  "plan_rationale": "The user wants spectral representations for a proteomics dataset. Following standard 3-stage execution, we will preprocess raw spectra, generate spectral embeddings, and run quality control to check for batch effects before interpretation.",
+  "steps": [
+    {
+      "step_id": "step_1",
+      "stage": "preprocessing",
+      "depends_on": [],
+      "subtask": "Load spectra and remove low-quality ones",
+      "tools_used": [
+        {
+          "id": "P1",
+          "tool": "load_spectra",
+          "args": {},
+          "inputs": {
+            "path": "data.raw_file"
+          },
+          "outputs": [
+            "spectra"
+          ]
+        },
+        {
+          "id": "P2",
+          "tool": "filter_spectra",
+          "args": {
+            "min_peaks": 10
+          },
+          "inputs": {
+            "spectra": "P1.spectra"
+          },
+          "outputs": [
+            "spectra"
+          ]
+        },
+        {
+          "id": "P3",
+          "tool": "filter_precursor_charge",
+          "args": {
+            "charges": [
+              2,
+              3,
+              4
+            ]
+          },
+          "inputs": {
+            "spectra": "P2.spectra"
+          },
+          "outputs": [
+            "spectra"
+          ]
+        }
+      ],
+      "step_rationale": "Removes spectra that would give unreliable embeddings."
+    },
+    {
+      "step_id": "step_2",
+      "stage": "preprocessing",
+      "depends_on": [
+        "step_1"
+      ],
+      "subtask": "Clean and normalize peaks",
+      "tools_used": [
+        {
+          "id": "P4",
+          "tool": "remove_precursor_peaks",
+          "args": {
+            "tolerance_da": 0.5
+          },
+          "inputs": {
+            "spectra": "P3.spectra"
+          },
+          "outputs": [
+            "spectra"
+          ]
+        },
+        {
+          "id": "P5",
+          "tool": "filter_mz_range",
+          "args": {
+            "min_mz": 100,
+            "max_mz": 1500
+          },
+          "inputs": {
+            "spectra": "P4.spectra"
+          },
+          "outputs": [
+            "spectra"
+          ]
+        },
+        {
+          "id": "P6",
+          "tool": "select_top_peaks",
+          "args": {
+            "n_peaks": 150
+          },
+          "inputs": {
+            "spectra": "P5.spectra"
+          },
+          "outputs": [
+            "spectra"
+          ]
+        },
+        {
+          "id": "P7",
+          "tool": "normalize_intensity",
+          "args": {
+            "method": "sqrt"
+          },
+          "inputs": {
+            "spectra": "P6.spectra"
+          },
+          "outputs": [
+            "spectra"
+          ]
+        }
+      ],
+      "step_rationale": "Removes noise and standardizes peak intensities prior to embedding."
+    },
+    {
+      "step_id": "step_3",
+      "stage": "representation_learning",
+      "depends_on": [
+        "step_2"
+      ],
+      "subtask": "Generate spectral embeddings",
+      "tools_used": [
+        {
+          "id": "R1",
+          "tool": "generate_embeddings",
+          "args": {
+            "model": "spectrum_encoder_v1",
+            "batch_size": 256
+          },
+          "inputs": {
+            "spectra": "P7.spectra"
+          },
+          "outputs": [
+            "embeddings"
+          ]
+        }
+      ],
+      "step_rationale": "Encodes each cleaned spectrum as a fixed-length vector."
+    },
+    {
+      "step_id": "step_4",
+      "stage": "qc",
+      "depends_on": [
+        "step_3"
+      ],
+      "subtask": "Check embedding integrity",
+      "tools_used": [
+        {
+          "id": "Q1",
+          "tool": "check_embedding_integrity",
+          "args": {},
+          "inputs": {
+            "embeddings": "R1.embeddings"
+          },
+          "outputs": [
+            "invalid_fraction",
+            "mean_variance"
+          ]
+        }
+      ],
+      "step_rationale": "Detects invalid or collapsed embeddings."
+    }
+  ]
+}

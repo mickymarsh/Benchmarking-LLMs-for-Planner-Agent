@@ -1,0 +1,2665 @@
+{
+  "tools": [
+    {
+      "name": "find_files",
+      "stage": "preprocessing",
+      "category": "File handling",
+      "description": "Finds mzML files and their matching mzid files inside a folder.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "base_path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "base_path"
+        ]
+      },
+      "output": "files: list[{file_name: str, mzml_path: str, mzid_path: str | None}]"
+    },
+    {
+      "name": "open_maybe_gzip",
+      "stage": "preprocessing",
+      "category": "File handling",
+      "description": "Opens both plain and gzipped files.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file_path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "file_path"
+        ]
+      },
+      "output": "file: IO[bytes]"
+    },
+    {
+      "name": "read_raw_spectra",
+      "stage": "preprocessing",
+      "category": "Reading mzML",
+      "description": "Reads an mzML file and yields each spectrum entry one at a time, with no filtering.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file_path": {
+            "type": "string",
+            "description": "mzML path"
+          }
+        },
+        "required": [
+          "file_path"
+        ]
+      },
+      "output": "raw_spectra: Iterator[RawSpectrum]"
+    },
+    {
+      "name": "extract_spectrum_id",
+      "stage": "preprocessing",
+      "category": "Reading mzML",
+      "description": "Reads the spectrum ID string of a raw spectrum entry.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "raw_spectrum": {
+            "type": "object",
+            "description": "RawSpectrum dict"
+          }
+        },
+        "required": [
+          "raw_spectrum"
+        ]
+      },
+      "output": "spectrum_id: str"
+    },
+    {
+      "name": "parse_scan_number",
+      "stage": "preprocessing",
+      "category": "Reading mzML",
+      "description": "Reads the batch/plex number / scan number from a spectrum ID.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "spectrum_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "spectrum_id"
+        ]
+      },
+      "output": "scan_number: int"
+    },
+    {
+      "name": "extract_precursor_mz",
+      "stage": "preprocessing",
+      "category": "Reading mzML",
+      "description": "Reads the m/z of the precursor ion. Returns None if it is absent.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "raw_spectrum": {
+            "type": "object",
+            "description": "RawSpectrum dict"
+          }
+        },
+        "required": [
+          "raw_spectrum"
+        ]
+      },
+      "output": "precursor_mz: float | None"
+    },
+    {
+      "name": "extract_precursor_charge",
+      "stage": "preprocessing",
+      "category": "Reading mzML",
+      "description": "Reads the charge of the precursor ion. Returns None if it is absent.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "raw_spectrum": {
+            "type": "object",
+            "description": "RawSpectrum dict"
+          }
+        },
+        "required": [
+          "raw_spectrum"
+        ]
+      },
+      "output": "charge: int | None"
+    },
+    {
+      "name": "extract_assay_type",
+      "stage": "preprocessing",
+      "category": "Reading mzML",
+      "description": "Works out the assay type (global, phospho or acetyl) from the file path. Returns None if it cannot be determined.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file_path": {
+            "type": "string",
+            "description": "File path or file_name"
+          }
+        },
+        "required": [
+          "file_path"
+        ]
+      },
+      "output": "assay_type: str | None"
+    },
+    {
+      "name": "extract_retention_time",
+      "stage": "preprocessing",
+      "category": "Reading mzML",
+      "description": "Reads the retention time of a spectrum.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "raw_spectrum": {
+            "type": "object",
+            "description": "RawSpectrum dict"
+          }
+        },
+        "required": [
+          "raw_spectrum"
+        ]
+      },
+      "output": "rt_sec: float (converted to seconds)"
+    },
+    {
+      "name": "extract_peak_arrays",
+      "stage": "preprocessing",
+      "category": "Reading mzML",
+      "description": "Reads the fragment peaks of a spectrum as an m/z array and an intensity array, sorted by m/z.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "raw_spectrum": {
+            "type": "object",
+            "description": "RawSpectrum dict"
+          }
+        },
+        "required": [
+          "raw_spectrum"
+        ]
+      },
+      "output": "mz: np.ndarray[float64] (sorted ascending), intensity: np.ndarray[float32]"
+    },
+    {
+      "name": "create_spectrum",
+      "stage": "preprocessing",
+      "category": "Reading mzML",
+      "description": "Builds one Spectrum from a raw spectrum entry by calling the extractors above.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "raw_spectrum": {
+            "type": "object",
+            "description": "RawSpectrum dict"
+          },
+          "file_path": {
+            "type": "string",
+            "description": "File path or file_name"
+          }
+        },
+        "required": [
+          "raw_spectrum",
+          "file_path"
+        ]
+      },
+      "output": "spectrum: Spectrum (rt_norm = None)"
+    },
+    {
+      "name": "load_spectra",
+      "stage": "preprocessing",
+      "category": "Reading mzML",
+      "description": "Reads an mzML file and returns only the MS2 spectra, with precursor information.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file_path": {
+            "type": "string",
+            "description": "mzML path"
+          }
+        },
+        "required": [
+          "file_path"
+        ]
+      },
+      "output": "spectra: list[Spectrum]"
+    },
+    {
+      "name": "read_raw_psms",
+      "stage": "preprocessing",
+      "category": "Reading mzid",
+      "description": "Reads an mzid file and returns each identification entry.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "mzid_path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "mzid_path"
+        ]
+      },
+      "output": "raw_psms: list[RawPSM]"
+    },
+    {
+      "name": "extract_psm_spectrum_id",
+      "stage": "preprocessing",
+      "category": "Reading mzid",
+      "description": "Reads the ID of the spectrum that an identification belongs to, so it can be matched to the mzML spectrum.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "raw_psm": {
+            "type": "object",
+            "description": "RawPSM dict"
+          }
+        },
+        "required": [
+          "raw_psm"
+        ]
+      },
+      "output": "spectrum_id: str (parsed with parse_scan_number)"
+    },
+    {
+      "name": "extract_peptide_sequence",
+      "stage": "preprocessing",
+      "category": "Reading mzid",
+      "description": "Reads the peptide sequence of an identification.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "raw_psm": {
+            "type": "object",
+            "description": "RawPSM dict"
+          }
+        },
+        "required": [
+          "raw_psm"
+        ]
+      },
+      "output": "peptide: str"
+    },
+    {
+      "name": "extract_peptide_mods",
+      "stage": "preprocessing",
+      "category": "Reading mzid",
+      "description": "Reads the modifications on the identified peptide.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "raw_psm": {
+            "type": "object",
+            "description": "RawPSM dict"
+          }
+        },
+        "required": [
+          "raw_psm"
+        ]
+      },
+      "output": "pep_mods: str (peptide modifications only; fixed and labelling modifications excluded)"
+    },
+    {
+      "name": "extract_psm_charge",
+      "stage": "preprocessing",
+      "category": "Reading mzid",
+      "description": "Reads the charge of the identified peptide.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "raw_psm": {
+            "type": "object",
+            "description": "RawPSM dict"
+          }
+        },
+        "required": [
+          "raw_psm"
+        ]
+      },
+      "output": "charge: int | None"
+    },
+    {
+      "name": "extract_psm_q_value",
+      "stage": "preprocessing",
+      "category": "Reading mzid",
+      "description": "Reads the q-value (FDR) of an identification.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "raw_psm": {
+            "type": "object",
+            "description": "RawPSM dict"
+          }
+        },
+        "required": [
+          "raw_psm"
+        ]
+      },
+      "output": "q_value: float | None"
+    },
+    {
+      "name": "extract_is_decoy",
+      "stage": "preprocessing",
+      "category": "Reading mzid",
+      "description": "Tells whether an identification is a decoy hit.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "raw_psm": {
+            "type": "object",
+            "description": "RawPSM dict"
+          }
+        },
+        "required": [
+          "raw_psm"
+        ]
+      },
+      "output": "is_decoy: bool"
+    },
+    {
+      "name": "load_psm_identifications",
+      "stage": "preprocessing",
+      "category": "Reading mzid",
+      "description": "Reads an mzid file and keeps only identifications of the chosen rank that pass the q-value threshold, with decoys removed by default. Returns them as one table.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "mzid_path": {
+            "type": "string"
+          },
+          "file_name": {
+            "type": "string"
+          },
+          "q_threshold": {
+            "type": "number",
+            "default": 0.01
+          },
+          "rank": {
+            "type": "integer",
+            "default": 1
+          },
+          "exclude_decoys": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "required": [
+          "mzid_path",
+          "file_name"
+        ]
+      },
+      "output": "psms: pandas.DataFrame (columns: scan_id, spectrum_id, peptide, var_mods, charge, q_value, is_decoy)"
+    },
+    {
+      "name": "filter_valid_precursor",
+      "stage": "preprocessing",
+      "category": "Spectrum filtering",
+      "description": "Removes spectra with a missing or invalid precursor m/z or charge.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "spectra": {
+            "type": "array",
+            "description": "list[Spectrum]"
+          }
+        },
+        "required": [
+          "spectra"
+        ]
+      },
+      "output": "spectra: list[Spectrum]"
+    },
+    {
+      "name": "filter_min_peaks",
+      "stage": "preprocessing",
+      "category": "Spectrum filtering",
+      "description": "Removes spectra with too few fragment peaks.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "spectra": {
+            "type": "array",
+            "description": "list[Spectrum]"
+          },
+          "min_peaks": {
+            "type": "integer",
+            "default": 10
+          }
+        },
+        "required": [
+          "spectra"
+        ]
+      },
+      "output": "spectra: list[Spectrum]"
+    },
+    {
+      "name": "compute_neutral_mass",
+      "stage": "preprocessing",
+      "category": "Spectrum filtering",
+      "description": "Calculates the neutral mass of the precursor.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "precursor_mz": {
+            "type": "number"
+          },
+          "charge": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "precursor_mz",
+          "charge"
+        ]
+      },
+      "output": "neutral_mass: float (NaN if charge is missing or invalid)"
+    },
+    {
+      "name": "normalize_retention_time",
+      "stage": "preprocessing",
+      "category": "Spectrum filtering",
+      "description": "Scales retention time so that different runs can be compared. By default, it scales each file from 0 to 1 using its earliest and latest times.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "spectra": {
+            "type": "array",
+            "description": "list[Spectrum]"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "per_file_minmax",
+              "global_minmax",
+              "per_file_max",
+              "zscore",
+              "rank"
+            ],
+            "default": "per_file_minmax"
+          },
+          "rt_min": {
+            "type": "number",
+            "default": 0.0
+          },
+          "rt_max": {
+            "type": "number",
+            "default": 120.0
+          }
+        },
+        "required": [
+          "spectra"
+        ]
+      },
+      "output": "spectra: list[Spectrum] (rt_norm filled)"
+    },
+    {
+      "name": "get_reporter_channels",
+      "stage": "preprocessing",
+      "category": "Reporter ions",
+      "description": "Returns the reporter ion channel names and their m/z values for a labelling kit.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label"
+        ]
+      },
+      "output": "channels: dict[str, float] (channel name to m/z)"
+    },
+    {
+      "name": "remove_reporter_ions",
+      "stage": "preprocessing",
+      "category": "Reporter ions",
+      "description": "Removes reporter ion peaks. The range is chosen from the label, and mz_low and mz_high can override it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "spectrum": {
+            "type": "object",
+            "description": "Spectrum"
+          },
+          "label": {
+            "type": "string",
+            "enum": [
+              "tmt2",
+              "tmt6",
+              "tmt10",
+              "tmt11",
+              "tmtpro16",
+              "tmtpro18",
+              "itraq4",
+              "itraq8"
+            ],
+            "default": "tmt10"
+          },
+          "mz_low": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "default": null
+          },
+          "mz_high": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "spectrum"
+        ]
+      },
+      "output": "spectrum: Spectrum"
+    },
+    {
+      "name": "filter_mz_range",
+      "stage": "preprocessing",
+      "category": "Peak cleaning",
+      "description": "Keeps only the peaks inside the m/z range. Planner can override mz_min and mz_max.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "spectrum": {
+            "type": "object",
+            "description": "Spectrum"
+          },
+          "mz_min": {
+            "type": "number",
+            "default": 105.0
+          },
+          "mz_max": {
+            "type": "number",
+            "default": 2000.0
+          }
+        },
+        "required": [
+          "spectrum"
+        ]
+      },
+      "output": "spectrum: Spectrum"
+    },
+    {
+      "name": "remove_precursor_peak",
+      "stage": "preprocessing",
+      "category": "Peak cleaning",
+      "description": "Removes peaks close to the precursor m/z.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "spectrum": {
+            "type": "object",
+            "description": "Spectrum"
+          },
+          "tolerance": {
+            "type": "number",
+            "default": 1.5
+          },
+          "unit": {
+            "type": "string",
+            "default": "Da"
+          }
+        },
+        "required": [
+          "spectrum"
+        ]
+      },
+      "output": "spectrum: Spectrum"
+    },
+    {
+      "name": "remove_noise_peaks",
+      "stage": "preprocessing",
+      "category": "Peak cleaning",
+      "description": "Removes peaks that are very weak compared with the strongest peak.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "spectrum": {
+            "type": "object",
+            "description": "Spectrum"
+          },
+          "min_relative_intensity": {
+            "type": "number",
+            "default": 0.01
+          }
+        },
+        "required": [
+          "spectrum"
+        ]
+      },
+      "output": "spectrum: Spectrum"
+    },
+    {
+      "name": "keep_top_n_peaks",
+      "stage": "preprocessing",
+      "category": "Peak cleaning",
+      "description": "Keeps the n strongest peaks, sorted by m/z.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "spectrum": {
+            "type": "object",
+            "description": "Spectrum"
+          },
+          "n": {
+            "type": "integer",
+            "default": 500
+          }
+        },
+        "required": [
+          "spectrum"
+        ]
+      },
+      "output": "spectrum: Spectrum (sorted by m/z)"
+    },
+    {
+      "name": "normalize_intensity",
+      "stage": "preprocessing",
+      "category": "Intensity scaling",
+      "description": "Scales peak intensities to a comparable range. By default, it divides each intensity by the strongest peak.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "spectrum": {
+            "type": "object",
+            "description": "Spectrum"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "base_peak",
+              "tic",
+              "l2",
+              "median",
+              "percentile",
+              "local_window",
+              "rank"
+            ],
+            "default": "base_peak"
+          }
+        },
+        "required": [
+          "spectrum"
+        ]
+      },
+      "output": "spectrum: Spectrum"
+    },
+    {
+      "name": "transform_intensity",
+      "stage": "preprocessing",
+      "category": "Intensity scaling",
+      "description": "Reduces the effect of very strong peaks, so weaker peaks also contribute. By default, it takes the square root of each intensity. log2_scale=1000 applies only when method is log2.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "spectrum": {
+            "type": "object",
+            "description": "Spectrum"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "sqrt",
+              "log1p",
+              "log2",
+              "cube_root"
+            ],
+            "default": "sqrt"
+          },
+          "scale": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "spectrum"
+        ]
+      },
+      "output": "spectrum: Spectrum"
+    },
+    {
+      "name": "bin_spectrum",
+      "stage": "preprocessing",
+      "category": "Model input preparation",
+      "description": "Converts peaks into a fixed-length vector. Give either bin_width or n_bins. Peaks in one bin are combined by max or sum.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "spectrum": {
+            "type": "object",
+            "description": "Spectrum"
+          },
+          "mz_min": {
+            "type": "number"
+          },
+          "mz_max": {
+            "type": "number"
+          },
+          "bin_width": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "default": 1.000579
+          },
+          "n_bins": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          },
+          "aggregation": {
+            "type": "string",
+            "enum": [
+              "max",
+              "sum"
+            ],
+            "default": "max"
+          }
+        },
+        "required": [
+          "spectrum",
+          "mz_min",
+          "mz_max"
+        ]
+      },
+      "output": "binned: np.ndarray[float32], shape (n_bins,)"
+    },
+    {
+      "name": "compute_peak_features",
+      "stage": "preprocessing",
+      "category": "Model input preparation",
+      "description": "Returns exact peak position features, intensity, normalized m/z and a padding mask.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "spectrum": {
+            "type": "object",
+            "description": "Spectrum"
+          },
+          "mz_min": {
+            "type": "number"
+          },
+          "mz_max": {
+            "type": "number"
+          },
+          "bin_width": {
+            "type": "number"
+          },
+          "stride": {
+            "type": "integer",
+            "default": 8
+          },
+          "max_peaks": {
+            "type": "integer",
+            "default": 500
+          }
+        },
+        "required": [
+          "spectrum",
+          "mz_min",
+          "mz_max",
+          "bin_width"
+        ]
+      },
+      "output": "features: np.ndarray[float32] (max_peaks, 4), stride_cell_index: np.ndarray[int64] (max_peaks,), padding_mask: np.ndarray[bool] (max_peaks,)"
+    },
+    {
+      "name": "collate_model_inputs",
+      "stage": "preprocessing",
+      "category": "Model input preparation",
+      "description": "Stacks the per-spectrum arrays into batch arrays for the model, keeping the spectra in the same order.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "binned_list": {
+            "type": "array"
+          },
+          "features_list": {
+            "type": "array"
+          },
+          "stride_cell_index_list": {
+            "type": "array"
+          },
+          "padding_mask_list": {
+            "type": "array"
+          }
+        },
+        "required": [
+          "binned_list",
+          "features_list",
+          "stride_cell_index_list",
+          "padding_mask_list"
+        ]
+      },
+      "output": "binned (N, n_bins), features (N, max_peaks, 4), stride_cell_index (N, max_peaks), padding_mask (N, max_peaks)"
+    },
+    {
+      "name": "split_by_file",
+      "stage": "preprocessing",
+      "category": "Model input preparation",
+      "description": "Splits data into train, validation and test sets so that one file appears in only one set.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file_paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "ratios": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "default": [
+              0.7,
+              0.15,
+              0.15
+            ]
+          },
+          "seed": {
+            "type": "integer",
+            "default": 42
+          }
+        },
+        "required": [
+          "file_paths"
+        ]
+      },
+      "output": "splits: dict[str, list[str]] with keys 'train', 'val', 'test'"
+    },
+    {
+      "name": "spec_vae",
+      "stage": "model_selection",
+      "category": "Embedding models",
+      "description": "Variational Autoencoder (SpecVAE): A self-supervised variational autoencoder trained on binned MS/MS spectra without peptide labels, combining spectral reconstruction, KL regularization, and contrastive learning over stochastic latent views (extracting the deterministic latent mean for downstream embeddings). Compared to the Vanilla Autoencoder, it produces a smoother, better-regularized latent space that exhibits minimal batch effects, utilizes its latent capacity effectively, and achieves stronger broader-neighborhood retrieval for both peptides (PSM) and post-translational modifications (PTM). However, it is less consistent than the Vanilla Autoencoder at placing a spectrum from the exact same modification class as the single nearest neighbor. When to select: Choose SpecVAE over the Vanilla AE for batch-robust clustering, dark-proteome exploration, biological structure discovery, or tasks requiring strong multi-neighbor peptide and PTM retrieval.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "input_data": {
+            "type": "object",
+            "description": "Dummy input placeholder"
+          }
+        },
+        "required": [
+          "input_data"
+        ]
+      },
+      "output": "embeddings: Any (dummy output placeholder)"
+    },
+    {
+      "name": "vanilla_ae",
+      "stage": "model_selection",
+      "category": "Embedding models",
+      "description": "Vanilla Autoencoder (AE): A deterministic autoencoder baseline trained on the same binned MS/MS spectral inputs without variational sampling or contrastive regularization. Compared to SpecVAE (as well as Spectrum2Vec and Peak-to-Peak), it has weaker broader-neighborhood peptide retrieval and lacks the latent-space regularization that improves cross-batch robustness and global structure. Its main relative strength is sharper immediate nearest-neighbor separation by modification class (higher Top-1 PTM accuracy than SpecVAE). When to select: Choose the Vanilla AE as a lightweight, simple baseline for quick exploratory plots or when the task specifically prioritizes single-nearest-neighbor modification-class separation over deeper peptide-level retrieval or batch-robust clustering.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "input_data": {
+            "type": "object",
+            "description": "Dummy input placeholder"
+          }
+        },
+        "required": [
+          "input_data"
+        ]
+      },
+      "output": "embeddings: Any (dummy output placeholder)"
+    },
+    {
+      "name": "peak_to_peak",
+      "stage": "model_selection",
+      "category": "Embedding models",
+      "description": "Peak-to-Peak: The most efficient and highest-performing model among the available options. It achieves the highest Recall@5 for nearest-neighbor PSM retrieval and is best suited for deep, fine-grained spectral analysis. Because of its capacity, it is unnecessary for simple exploratory plots or quick sanity checks.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "input_data": {
+            "type": "object",
+            "description": "Dummy input placeholder"
+          }
+        },
+        "required": [
+          "input_data"
+        ]
+      },
+      "output": "embeddings: Any (dummy output placeholder)"
+    },
+    {
+      "name": "spectrum2vec",
+      "stage": "model_selection",
+      "category": "Embedding models",
+      "description": "Spectrum2Vec: A mid-tier model that achieves higher nearest-neighbor PSM Recall@5 than both the Vanilla Autoencoder and Variational Autoencoder, though lower than Peak-to-Peak. Because it relies on m/z binning, some fine-grained peak information is lost, and it is less efficient than Peak-to-Peak. It is a stronger choice than either autoencoder for general analysis, but not as well-suited for deep analysis as Peak-to-Peak.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "input_data": {
+            "type": "object",
+            "description": "Dummy input placeholder"
+          }
+        },
+        "required": [
+          "input_data"
+        ]
+      },
+      "output": "embeddings: Any (dummy output placeholder)"
+    },
+    {
+      "name": "plot_intra_batch",
+      "stage": "qc",
+      "category": "Pre-Embedding QC",
+      "description": "Plots scan-level reference intensity and rolling average for the first run.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "df": {
+            "type": "object",
+            "description": "pd.DataFrame"
+          },
+          "output_path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "dpi": {
+            "type": "integer",
+            "default": 150
+          }
+        },
+        "required": [
+          "df"
+        ]
+      },
+      "output": "fig: matplotlib.figure.Figure"
+    },
+    {
+      "name": "plot_primary_boxplot",
+      "stage": "qc",
+      "category": "Pre-Embedding QC",
+      "description": "Plots log10 reference intensity boxplots across primary batch or fraction groups.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "df": {
+            "type": "object",
+            "description": "pd.DataFrame"
+          },
+          "group_col": {
+            "type": "string"
+          },
+          "ordered_labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "group_title": {
+            "type": "string"
+          },
+          "output_path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "dpi": {
+            "type": "integer",
+            "default": 150
+          }
+        },
+        "required": [
+          "df",
+          "group_col",
+          "ordered_labels",
+          "group_title"
+        ]
+      },
+      "output": "fig: matplotlib.figure.Figure"
+    },
+    {
+      "name": "plot_run_order_loess",
+      "stage": "qc",
+      "category": "Pre-Embedding QC",
+      "description": "Plots run-order or fraction signal drift with LOESS smoothing overlays.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "run_summary_df": {
+            "type": "object",
+            "description": "pd.DataFrame"
+          },
+          "num_batches": {
+            "type": "integer"
+          },
+          "num_fractions": {
+            "type": "integer"
+          },
+          "output_path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "facet_output_path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "dpi": {
+            "type": "integer",
+            "default": 150
+          }
+        },
+        "required": [
+          "run_summary_df",
+          "num_batches",
+          "num_fractions"
+        ]
+      },
+      "output": "figures: list[matplotlib.figure.Figure]"
+    },
+    {
+      "name": "plot_violin_box",
+      "stage": "qc",
+      "category": "Pre-Embedding QC",
+      "description": "Plots combined violin and narrow boxplot distributions of the reference channel across primary groups.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "df": {
+            "type": "object",
+            "description": "pd.DataFrame"
+          },
+          "group_col": {
+            "type": "string"
+          },
+          "ordered_labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "group_title": {
+            "type": "string"
+          },
+          "output_path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "dpi": {
+            "type": "integer",
+            "default": 150
+          }
+        },
+        "required": [
+          "df",
+          "group_col",
+          "ordered_labels",
+          "group_title"
+        ]
+      },
+      "output": "fig: matplotlib.figure.Figure"
+    },
+    {
+      "name": "plot_density_and_histograms",
+      "stage": "qc",
+      "category": "Pre-Embedding QC",
+      "description": "Generates two figures from scan-level log intensity: an overlaid KDE density curve plot comparing all primary groups on one axis, and a faceted grid of histograms showing each group individually.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "df": {
+            "type": "object",
+            "description": "pd.DataFrame"
+          },
+          "group_col": {
+            "type": "string"
+          },
+          "ordered_labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "group_title": {
+            "type": "string"
+          },
+          "density_output_path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "hist_output_path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "dpi": {
+            "type": "integer",
+            "default": 150
+          }
+        },
+        "required": [
+          "df",
+          "group_col",
+          "ordered_labels",
+          "group_title"
+        ]
+      },
+      "output": "figures: list[matplotlib.figure.Figure] ([kde_fig, faceted_hist_fig])"
+    },
+    {
+      "name": "plot_bar_median_ratio",
+      "stage": "qc",
+      "category": "Pre-Embedding QC",
+      "description": "Creates a dual-axis chart displaying Quantified_MS2 scan counts as bars on the left axis, overlaid with a line on the right axis showing each group's Median_Log2_Ratio relative to the global median.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "primary_summary_df": {
+            "type": "object",
+            "description": "pd.DataFrame"
+          },
+          "label_col": {
+            "type": "string"
+          },
+          "group_title": {
+            "type": "string"
+          },
+          "output_path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "dpi": {
+            "type": "integer",
+            "default": 150
+          }
+        },
+        "required": [
+          "primary_summary_df",
+          "label_col",
+          "group_title"
+        ]
+      },
+      "output": "fig: matplotlib.figure.Figure"
+    },
+    {
+      "name": "plot_pairwise_and_ma",
+      "stage": "qc",
+      "category": "Pre-Embedding QC",
+      "description": "Produces two multi-panel figures using aligned_df and a row-wise median pseudo-reference: pairwise scatterplots and MA plots with LOESS trend curves.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "aligned_df": {
+            "type": "object",
+            "description": "pd.DataFrame"
+          },
+          "alignment_label": {
+            "type": "string"
+          },
+          "group_title": {
+            "type": "string"
+          },
+          "scatter_output_path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "ma_output_path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "dpi": {
+            "type": "integer",
+            "default": 150
+          }
+        },
+        "required": [
+          "aligned_df",
+          "alignment_label",
+          "group_title"
+        ]
+      },
+      "output": "figures: list[matplotlib.figure.Figure] ([scatter_fig, ma_fig], or [] if fewer than 2 groups)"
+    },
+    {
+      "name": "plot_correlation_heatmap",
+      "stage": "qc",
+      "category": "Pre-Embedding QC",
+      "description": "Computes the pairwise Pearson correlation matrix across all columns in aligned_df and renders it as a square heatmap to show overall similarity between batches or fractions.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "aligned_df": {
+            "type": "object",
+            "description": "pd.DataFrame"
+          },
+          "alignment_label": {
+            "type": "string"
+          },
+          "group_title": {
+            "type": "string"
+          },
+          "output_path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "dpi": {
+            "type": "integer",
+            "default": 150
+          }
+        },
+        "required": [
+          "aligned_df",
+          "alignment_label",
+          "group_title"
+        ]
+      },
+      "output": "fig: matplotlib.figure.Figure | None"
+    },
+    {
+      "name": "plot_batch_fraction_heatmap",
+      "stage": "qc",
+      "category": "Pre-Embedding QC",
+      "description": "Pivots run_summary_df into a 2D (Batch x Fraction) grid and plots a centered diverging heatmap of Median_Log2_Ratio to highlight systematic intensity shifts across both batches and fractions at a glance.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "run_summary_df": {
+            "type": "object",
+            "description": "pd.DataFrame"
+          },
+          "num_batches": {
+            "type": "integer"
+          },
+          "num_fractions": {
+            "type": "integer"
+          },
+          "output_path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "dpi": {
+            "type": "integer",
+            "default": 150
+          }
+        },
+        "required": [
+          "run_summary_df",
+          "num_batches",
+          "num_fractions"
+        ]
+      },
+      "output": "fig: matplotlib.figure.Figure"
+    },
+    {
+      "name": "LatentQCResult.summary",
+      "stage": "qc",
+      "category": "Post-Embedding QC (Orchestrator & Results)",
+      "description": "Compiles a flat dictionary of headline scalar metrics from the QC run, combining PVCA proportions, mean entropies, silhouette scores, TMT-131 metrics, and total PCA batch-captured variance percentage.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "output": "summary: dict[str, float]"
+    },
+    {
+      "name": "LatentSpaceQC.pca",
+      "stage": "qc",
+      "category": "Post-Embedding QC (Orchestrator & Results)",
+      "description": "A cached property that computes and stores the full PCA of self.embeddings on first access so downstream diagnostics can reuse it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "output": "pca: PCAResult"
+    },
+    {
+      "name": "LatentSpaceQC._factor",
+      "stage": "qc",
+      "category": "Post-Embedding QC (Orchestrator & Results)",
+      "description": "Internal helper that extracts a metadata column as a 1D string array, returning None if the column is missing, contains NaNs, or has fewer than 2 unique values.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "col": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "col"
+        ]
+      },
+      "output": "labels: np.ndarray | None"
+    },
+    {
+      "name": "LatentSpaceQC.plot_projections",
+      "stage": "qc",
+      "category": "Post-Embedding QC (Orchestrator & Results)",
+      "description": "Subsamples embeddings, computes 2D projections (PCA, UMAP, and/or t-SNE) colored by a metadata column, and registers the resulting figure.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "color_col": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null,
+            "description": "Falls back to config.batch_col"
+          },
+          "filename": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "required": []
+      },
+      "output": "projections: dict[str, np.ndarray]"
+    },
+    {
+      "name": "LatentSpaceQC.evaluate_tmt131_negative_control",
+      "stage": "qc",
+      "category": "Post-Embedding QC (Orchestrator & Results)",
+      "description": "Evaluates batch separation among TMT-131-dominant spectra as a negative control and registers the scatter plot.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "output": "result: TMT131Result | None"
+    },
+    {
+      "name": "LatentSpaceQC.run_pvca",
+      "stage": "qc",
+      "category": "Post-Embedding QC (Orchestrator & Results)",
+      "description": "Runs Principal Variance Component Analysis for batch (and an optional secondary factor) and registers the bar chart.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "output": "result: PVCAResult"
+    },
+    {
+      "name": "LatentSpaceQC.run_kruskal_wallis_pcs",
+      "stage": "qc",
+      "category": "Post-Embedding QC (Orchestrator & Results)",
+      "description": "Runs Kruskal-Wallis H-tests for each PC against batch (and biology if available) and registers the line plot.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "max_pcs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "required": []
+      },
+      "output": "kw_df: pd.DataFrame"
+    },
+    {
+      "name": "LatentSpaceQC.compute_shannon_entropies",
+      "stage": "qc",
+      "category": "Post-Embedding QC (Orchestrator & Results)",
+      "description": "Computes per-vector activation entropy and normalized k-NN batch-mixing entropy, and registers the histogram figure.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "output": "result: EntropyResult"
+    },
+    {
+      "name": "LatentSpaceQC.evaluate_peptide_cross_batch_consistency",
+      "stage": "qc",
+      "category": "Post-Embedding QC (Orchestrator & Results)",
+      "description": "Measures how tightly identical peptides cluster across batches and registers the PC1/PC2 scatter plot for the top peptides.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "output": "result: pd.DataFrame | None"
+    },
+    {
+      "name": "LatentSpaceQC.evaluate_silhouette_scores",
+      "stage": "qc",
+      "category": "Post-Embedding QC (Orchestrator & Results)",
+      "description": "Computes silhouette scores for batch (and biology if available) and registers the violin plot.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "output": "result: SilhouetteResult"
+    },
+    {
+      "name": "LatentSpaceQC.evaluate_pca_batch_variance",
+      "stage": "qc",
+      "category": "Post-Embedding QC (Orchestrator & Results)",
+      "description": "Calculates the share of each PC's variance captured by batch and registers the overlaid bar chart.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "max_pcs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "required": []
+      },
+      "output": "df: pd.DataFrame"
+    },
+    {
+      "name": "LatentSpaceQC.run_all",
+      "stage": "qc",
+      "category": "Post-Embedding QC (Orchestrator & Results)",
+      "description": "Executes all applicable latent-space diagnostics, saves summary CSV tables if output_dir is configured, and returns the combined result.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "output": "result: LatentQCResult"
+    },
+    {
+      "name": "PCAResult.n_components",
+      "stage": "qc",
+      "category": "Post-Embedding QC (Core Metrics & Helpers)",
+      "description": "Returns the number of principal components in the PCA scores matrix.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "output": "n_components: int"
+    },
+    {
+      "name": "TMT131Result.summary",
+      "stage": "qc",
+      "category": "Post-Embedding QC (Core Metrics & Helpers)",
+      "description": "Returns a dictionary of scalar reporting metrics for the TMT-131 negative control.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "output": "metrics: dict[str, float]"
+    },
+    {
+      "name": "EntropyResult.summary",
+      "stage": "qc",
+      "category": "Post-Embedding QC (Core Metrics & Helpers)",
+      "description": "Returns a dictionary containing the mean vector activation entropy and mean normalized k-NN batch-mixing entropy.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "output": "metrics: dict[str, float]"
+    },
+    {
+      "name": "_umap_2d",
+      "stage": "qc",
+      "category": "Post-Embedding QC (Core Metrics & Helpers)",
+      "description": "Projects an array to 2D using UMAP (requires the optional umap-learn package).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "array",
+            "description": "np.ndarray"
+          },
+          "random_state": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "x",
+          "random_state"
+        ]
+      },
+      "output": "coords_2d: np.ndarray (shape (N, 2))"
+    },
+    {
+      "name": "_silhouette_score_safe",
+      "stage": "qc",
+      "category": "Post-Embedding QC (Core Metrics & Helpers)",
+      "description": "Computes the Euclidean silhouette score safely, returning NaN when label counts are invalid.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "array",
+            "description": "np.ndarray"
+          },
+          "labels": {
+            "type": "array",
+            "description": "np.ndarray"
+          }
+        },
+        "required": [
+          "x",
+          "labels"
+        ]
+      },
+      "output": "score: float"
+    },
+    {
+      "name": "fit_pca",
+      "stage": "qc",
+      "category": "Post-Embedding QC (Core Metrics & Helpers)",
+      "description": "Fits a full PCA with min(N, D) components on the embedding matrix.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "embeddings": {
+            "type": "array",
+            "description": "np.ndarray (shape (N, D))"
+          },
+          "random_state": {
+            "type": "integer",
+            "default": 42
+          }
+        },
+        "required": [
+          "embeddings"
+        ]
+      },
+      "output": "result: PCAResult"
+    },
+    {
+      "name": "project_2d",
+      "stage": "qc",
+      "category": "Post-Embedding QC (Core Metrics & Helpers)",
+      "description": "Projects selected embedding rows to 2D using PCA, UMAP, or t-SNE.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "embeddings": {
+            "type": "array",
+            "description": "np.ndarray"
+          },
+          "pca": {
+            "type": "object",
+            "description": "PCAResult"
+          },
+          "indices": {
+            "type": "array",
+            "description": "np.ndarray"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "pca",
+              "umap",
+              "tsne"
+            ]
+          },
+          "random_state": {
+            "type": "integer",
+            "default": 42
+          }
+        },
+        "required": [
+          "embeddings",
+          "pca",
+          "indices",
+          "method"
+        ]
+      },
+      "output": "coords_2d: np.ndarray (shape (len(indices), 2))"
+    },
+    {
+      "name": "evaluate_tmt131",
+      "stage": "qc",
+      "category": "Post-Embedding QC (Core Metrics & Helpers)",
+      "description": "Computes batch silhouette and a 2D projection (UMAP or PCA) for TMT-131-dominant spectra.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "embeddings": {
+            "type": "array",
+            "description": "np.ndarray"
+          },
+          "batches": {
+            "type": "array",
+            "description": "np.ndarray"
+          },
+          "mask": {
+            "type": "array",
+            "description": "np.ndarray (boolean mask)"
+          },
+          "random_state": {
+            "type": "integer",
+            "default": 42
+          },
+          "use_umap": {
+            "type": "boolean",
+            "default": true
+          },
+          "min_spectra": {
+            "type": "integer",
+            "default": 10
+          }
+        },
+        "required": [
+          "embeddings",
+          "batches",
+          "mask"
+        ]
+      },
+      "output": "result: TMT131Result | None"
+    },
+    {
+      "name": "compute_pvca",
+      "stage": "qc",
+      "category": "Post-Embedding QC (Core Metrics & Helpers)",
+      "description": "Fits an ANOVA per leading PC (up to var_threshold) to compute weighted variance proportions per factor.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "pca": {
+            "type": "object",
+            "description": "PCAResult"
+          },
+          "batches": {
+            "type": "array",
+            "description": "np.ndarray"
+          },
+          "secondary": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "default": null
+          },
+          "secondary_name": {
+            "type": "string",
+            "default": "secondary"
+          },
+          "var_threshold": {
+            "type": "number",
+            "default": 0.8
+          }
+        },
+        "required": [
+          "pca",
+          "batches"
+        ]
+      },
+      "output": "result: PVCAResult"
+    },
+    {
+      "name": "kruskal_wallis_pcs",
+      "stage": "qc",
+      "category": "Post-Embedding QC (Core Metrics & Helpers)",
+      "description": "Runs Kruskal-Wallis H-tests for each PC against batch (and biology if provided).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "pca": {
+            "type": "object",
+            "description": "PCAResult"
+          },
+          "batches": {
+            "type": "array",
+            "description": "np.ndarray"
+          },
+          "bios": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "default": null
+          },
+          "max_pcs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "pca",
+          "batches"
+        ]
+      },
+      "output": "kw_df: pd.DataFrame"
+    },
+    {
+      "name": "compute_shannon_entropies",
+      "stage": "qc",
+      "category": "Post-Embedding QC (Core Metrics & Helpers)",
+      "description": "Computes per-vector activation entropy (in bits) and normalized k-NN batch-mixing entropy.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "embeddings": {
+            "type": "array",
+            "description": "np.ndarray"
+          },
+          "batches": {
+            "type": "array",
+            "description": "np.ndarray"
+          },
+          "k_neighbors": {
+            "type": "integer",
+            "default": 30
+          },
+          "n_bins": {
+            "type": "integer",
+            "default": 20
+          }
+        },
+        "required": [
+          "embeddings",
+          "batches"
+        ]
+      },
+      "output": "result: EntropyResult"
+    },
+    {
+      "name": "peptide_cross_batch_consistency",
+      "stage": "qc",
+      "category": "Post-Embedding QC (Core Metrics & Helpers)",
+      "description": "Computes mean distance to centroid and mean pairwise Euclidean distance for peptides appearing in at least min_batches.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "embeddings": {
+            "type": "array",
+            "description": "np.ndarray"
+          },
+          "peptides": {
+            "type": "array",
+            "description": "np.ndarray"
+          },
+          "batches": {
+            "type": "array",
+            "description": "np.ndarray"
+          },
+          "min_batches": {
+            "type": "integer",
+            "default": 2
+          }
+        },
+        "required": [
+          "embeddings",
+          "peptides",
+          "batches"
+        ]
+      },
+      "output": "result: pd.DataFrame"
+    },
+    {
+      "name": "silhouette_scores",
+      "stage": "qc",
+      "category": "Post-Embedding QC (Core Metrics & Helpers)",
+      "description": "Computes per-sample and mean silhouette scores for batch (on top PCs and full latent space) and optional biology (on top PCs).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "embeddings": {
+            "type": "array",
+            "description": "np.ndarray"
+          },
+          "pca": {
+            "type": "object",
+            "description": "PCAResult"
+          },
+          "batches": {
+            "type": "array",
+            "description": "np.ndarray"
+          },
+          "bios": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "default": null
+          },
+          "n_top_pcs": {
+            "type": "integer",
+            "default": 3
+          }
+        },
+        "required": [
+          "embeddings",
+          "pca",
+          "batches"
+        ]
+      },
+      "output": "result: SilhouetteResult"
+    },
+    {
+      "name": "pca_batch_variance",
+      "stage": "qc",
+      "category": "Post-Embedding QC (Core Metrics & Helpers)",
+      "description": "Computes the within-PC R-squared and total variance percentage captured by batch for each PC.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "pca": {
+            "type": "object",
+            "description": "PCAResult"
+          },
+          "batches": {
+            "type": "array",
+            "description": "np.ndarray"
+          },
+          "max_pcs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "pca",
+          "batches"
+        ]
+      },
+      "output": "df: pd.DataFrame"
+    },
+    {
+      "name": "plot_projections",
+      "stage": "qc",
+      "category": "Post-Embedding QC (Plotting)",
+      "description": "Draws side-by-side 2D scatter plots for each projection method, colored by labels.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projections": {
+            "type": "object",
+            "description": "dict[str, np.ndarray]"
+          },
+          "labels": {
+            "type": "array",
+            "description": "np.ndarray"
+          },
+          "color_label": {
+            "type": "string"
+          },
+          "explained_var_ratio": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "projections",
+          "labels",
+          "color_label"
+        ]
+      },
+      "output": "fig: matplotlib.figure.Figure"
+    },
+    {
+      "name": "plot_tmt131",
+      "stage": "qc",
+      "category": "Post-Embedding QC (Plotting)",
+      "description": "Draws a 2D scatter plot of TMT-131-dominant spectra colored by batch with the batch silhouette score in the title.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "description": "TMT131Result"
+          }
+        },
+        "required": [
+          "result"
+        ]
+      },
+      "output": "fig: matplotlib.figure.Figure"
+    },
+    {
+      "name": "plot_pvca",
+      "stage": "qc",
+      "category": "Post-Embedding QC (Plotting)",
+      "description": "Draws a bar chart of weighted variance proportions per PVCA factor.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "description": "PVCAResult"
+          }
+        },
+        "required": [
+          "result"
+        ]
+      },
+      "output": "fig: matplotlib.figure.Figure"
+    },
+    {
+      "name": "plot_kruskal_wallis",
+      "stage": "qc",
+      "category": "Post-Embedding QC (Plotting)",
+      "description": "Plots -log10(p) of the Kruskal-Wallis test across PCs for batch (and biology in a second panel if present).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "kw_df": {
+            "type": "object",
+            "description": "pd.DataFrame"
+          }
+        },
+        "required": [
+          "kw_df"
+        ]
+      },
+      "output": "fig: matplotlib.figure.Figure"
+    },
+    {
+      "name": "plot_entropies",
+      "stage": "qc",
+      "category": "Post-Embedding QC (Plotting)",
+      "description": "Draws side-by-side histograms (with KDE) of vector activation entropy and normalized k-NN batch-mixing entropy.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "description": "EntropyResult"
+          }
+        },
+        "required": [
+          "result"
+        ]
+      },
+      "output": "fig: matplotlib.figure.Figure"
+    },
+    {
+      "name": "plot_peptide_consistency",
+      "stage": "qc",
+      "category": "Post-Embedding QC (Plotting)",
+      "description": "Draws a PC1/PC2 scatter plot of top peptides (colored by peptide) across batches (styled by marker).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "pc_scores": {
+            "type": "array",
+            "description": "np.ndarray"
+          },
+          "peptides": {
+            "type": "array",
+            "description": "np.ndarray"
+          },
+          "batches": {
+            "type": "array",
+            "description": "np.ndarray"
+          },
+          "top_peptides": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "pc_scores",
+          "peptides",
+          "batches",
+          "top_peptides"
+        ]
+      },
+      "output": "fig: matplotlib.figure.Figure"
+    },
+    {
+      "name": "plot_silhouette",
+      "stage": "qc",
+      "category": "Post-Embedding QC (Plotting)",
+      "description": "Draws violin plots of per-sample silhouette scores for batch (and biology if available).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "object",
+            "description": "SilhouetteResult"
+          }
+        },
+        "required": [
+          "result"
+        ]
+      },
+      "output": "fig: matplotlib.figure.Figure"
+    },
+    {
+      "name": "plot_pca_batch_variance",
+      "stage": "qc",
+      "category": "Post-Embedding QC (Plotting)",
+      "description": "Draws overlaid bar charts comparing total PC explained variance (%) against batch-captured variance (%).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "df": {
+            "type": "object",
+            "description": "pd.DataFrame"
+          }
+        },
+        "required": [
+          "df"
+        ]
+      },
+      "output": "fig: matplotlib.figure.Figure"
+    },
+    {
+      "name": "embedding_map",
+      "stage": "explainability",
+      "category": "Latent space tools",
+      "description": "Projects the spectrum embeddings into 2-D so you can see how they group, coloured by batch, assay type, charge and precursor m/z.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "LatentData"
+          },
+          "config": {
+            "type": "object",
+            "description": "split, n_sample, batch/label/charge/precursor columns, UMAP settings, run_tsne, seed"
+          }
+        },
+        "required": [
+          "data",
+          "config"
+        ]
+      },
+      "output": "result: ToolResult (coordinates DataFrame; figures coloured by batch, assay type, charge, precursor m/z)"
+    },
+    {
+      "name": "cluster_report",
+      "stage": "explainability",
+      "category": "Latent space tools",
+      "description": "Groups the embeddings into clusters and reports how many clusters there are, how many spectra are noise, and how well separated the clusters are.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "LatentData"
+          },
+          "config": {
+            "type": "object",
+            "description": "split, n_sample, UMAP settings, HDBSCAN settings, column names, seed"
+          }
+        },
+        "required": [
+          "data",
+          "config"
+        ]
+      },
+      "output": "result: ToolResult (summary: clusters, noise fraction, silhouette; tables; six 2-D cluster maps)"
+    },
+    {
+      "name": "batch_effect_check",
+      "stage": "explainability",
+      "category": "Latent space tools",
+      "description": "Checks whether the embeddings group by TMT batch instead of by biology, using silhouette, PVCA and PERMANOVA.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "LatentData"
+          },
+          "config": {
+            "type": "object",
+            "description": "batch column (plex or source file), split, sample sizes, seed"
+          }
+        },
+        "required": [
+          "data",
+          "config"
+        ]
+      },
+      "output": "result: ToolResult (summary: silhouette, PVCA, PERMANOVA R2 for batch and assay type; PVCA vs PERMANOVA plot)"
+    },
+    {
+      "name": "dimension_profile",
+      "stage": "explainability",
+      "category": "Latent space tools",
+      "description": "Shows which spectrum properties (precursor m/z, charge, number of peaks, assay type, batch and others) each of the 256 embedding dimensions follows.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "LatentData"
+          },
+          "config": {
+            "type": "object",
+            "description": "split, sample sizes, seed"
+          }
+        },
+        "required": [
+          "data",
+          "config"
+        ]
+      },
+      "output": "result: ToolResult (tables: per-dimension correlation and predictability; figures: heatmap, top dimensions)"
+    },
+    {
+      "name": "neighbour_lookup",
+      "stage": "explainability",
+      "category": "Latent space tools",
+      "description": "Finds the spectra closest to a chosen spectrum in embedding space and shows how similar they really are.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "LatentData"
+          },
+          "config": {
+            "type": "object",
+            "description": "query (row, peptide or random), k, pool, seed"
+          }
+        },
+        "required": [
+          "data",
+          "config"
+        ]
+      },
+      "output": "result: ToolResult (tables: nearest neighbours with similarity, peptide, charge, file; figures: query and neighbours side by side)"
+    },
+    {
+      "name": "probe_report",
+      "stage": "explainability",
+      "category": "Latent space tools",
+      "description": "Reads saved probe results and compares how well different inputs (embedding, raw bins, metadata) predict phospho or acetyl. It trains nothing.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "runs_path": {
+            "type": "string",
+            "description": "Saved probe results file"
+          },
+          "task": {
+            "type": "string",
+            "enum": [
+              "phospho",
+              "acetyl"
+            ]
+          },
+          "metric": {
+            "type": "string",
+            "enum": [
+              "auroc",
+              "macro_f1",
+              "bal_acc"
+            ]
+          },
+          "slice": {
+            "type": "string"
+          },
+          "train_frac": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "runs_path",
+          "task",
+          "metric",
+          "slice",
+          "train_frac"
+        ]
+      },
+      "output": "result: ToolResult (tables: mean, std and count per feature set and probe type)"
+    },
+    {
+      "name": "retrieval_check",
+      "stage": "explainability",
+      "category": "Latent space tools",
+      "description": "Checks how often the nearest neighbours of a spectrum in embedding space share its peptide identity, reported as Recall@k overall, per assay type and per batch.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "LatentData"
+          },
+          "config": {
+            "type": "object",
+            "description": "split, k, identity columns (assay type, peptide, modifications), batch column, exclude_same_file, exclude_same_batch, random_baseline, seed"
+          }
+        },
+        "required": [
+          "data",
+          "config"
+        ]
+      },
+      "output": "result: ToolResult (summary: overall Recall@k, query/identified counts; tables per assay type/batch and random baseline; figures)"
+    },
+    {
+      "name": "embedding_health",
+      "stage": "explainability",
+      "category": "Latent space tools",
+      "description": "Measures how the 256 embedding dimensions are used: spread of each dimension, unused (dead) dimensions, participation ratio, and how many principal components explain most of the variance.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "LatentData"
+          },
+          "config": {
+            "type": "object",
+            "description": "split, n_sample, dead_dimension_threshold, seed"
+          }
+        },
+        "required": [
+          "data",
+          "config"
+        ]
+      },
+      "output": "result: ToolResult (summary: participation ratio, dead dimensions, std stats, top PC variance, norm; tables; cumulative explained variance figure)"
+    },
+    {
+      "name": "occlusion_heatmap",
+      "stage": "explainability",
+      "category": "Transformer explanation tools",
+      "description": "Hides one region of the spectrum at a time and measures how much the model's score drops, to find the regions the model depends on.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "enum": [
+              "phospho",
+              "acetyl",
+              "psm"
+            ]
+          },
+          "n_per_class": {
+            "type": "integer"
+          },
+          "window": {
+            "type": "integer",
+            "description": "bins hidden at once"
+          },
+          "stride": {
+            "type": "integer"
+          },
+          "seed": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "target",
+          "n_per_class",
+          "window",
+          "stride",
+          "seed"
+        ]
+      },
+      "output": "result: ToolResult (tables: per-spectrum score drop; figures: mean profile plot, example plots)"
+    },
+    {
+      "name": "attribution_heatmap",
+      "stage": "explainability",
+      "category": "Transformer explanation tools",
+      "description": "Measures how much each part of the spectrum adds to the model's score, using Integrated Gradients and Shapley values.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "enum": [
+              "phospho",
+              "acetyl",
+              "psm"
+            ]
+          },
+          "n_per_class": {
+            "type": "integer"
+          },
+          "ig_steps": {
+            "type": "integer",
+            "description": "Integrated Gradients steps"
+          },
+          "n_regions": {
+            "type": "integer",
+            "description": "m/z regions for Shapley"
+          },
+          "n_perm": {
+            "type": "integer",
+            "description": "Shapley permutations"
+          },
+          "seed": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "target",
+          "n_per_class",
+          "ig_steps",
+          "n_regions",
+          "n_perm",
+          "seed"
+        ]
+      },
+      "output": "result: ToolResult (tables: Integrated Gradients and Shapley importance per bin or region; figures: importance plots)"
+    },
+    {
+      "name": "attention_map",
+      "stage": "explainability",
+      "category": "Transformer explanation tools",
+      "description": "Shows which parts of the spectrum the model's pooling step gives the most weight. This shows where the model looks, not why.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "enum": [
+              "phospho",
+              "acetyl",
+              "psm"
+            ]
+          },
+          "n_per_class": {
+            "type": "integer"
+          },
+          "n_per_assay": {
+            "type": "integer"
+          },
+          "seed": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "target",
+          "n_per_class",
+          "n_per_assay",
+          "seed"
+        ]
+      },
+      "output": "result: ToolResult (tables: attention summaries; figures: attention plots)"
+    },
+    {
+      "name": "faithfulness_check",
+      "stage": "explainability",
+      "category": "Transformer explanation tools",
+      "description": "Tests whether the regions an explanation method marks as important really change the model's score when removed, compared with random regions.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "enum": [
+              "phospho",
+              "acetyl",
+              "psm"
+            ]
+          },
+          "n_per_class": {
+            "type": "integer"
+          },
+          "n_random": {
+            "type": "integer",
+            "description": "random region draws"
+          },
+          "seed": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "target",
+          "n_per_class",
+          "n_random",
+          "seed"
+        ]
+      },
+      "output": "result: ToolResult (tables: faithfulness score per method, 0 = no better than random; figures: faithfulness curves)"
+    },
+    {
+      "name": "chemistry_check",
+      "stage": "explainability",
+      "category": "Transformer explanation tools",
+      "description": "Checks whether the peaks marked as important match known phospho and acetyl chemistry, such as characteristic neutral losses and marker ions.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "enum": [
+              "phospho",
+              "acetyl",
+              "psm"
+            ]
+          },
+          "tol": {
+            "type": "number",
+            "description": "m/z tolerance in Da"
+          },
+          "top_frac": {
+            "type": "number",
+            "description": "top fraction of peaks counted as important"
+          }
+        },
+        "required": [
+          "target",
+          "tol",
+          "top_frac"
+        ]
+      },
+      "output": "result: ToolResult (tables: enrichment of known phospho and acetyl peaks among important peaks, p-values)"
+    }
+  ],
+  "data_structures": {
+    "Spectrum": {
+      "fields": {
+        "spectrum_id": "str",
+        "file_name": "str",
+        "scan_number": "int",
+        "ms_level": "int",
+        "precursor_mz": "float",
+        "charge": "int | None",
+        "rt_sec": "float",
+        "rt_norm": "float | None",
+        "mz": "np.ndarray[float64]",
+        "intensity": "np.ndarray[float32]"
+      }
+    },
+    "QCConfig": {
+      "description": "Immutable configuration for TMT reference channel quality control (pre-embedding).",
+      "fields": {
+        "num_batches": "int",
+        "num_fractions": "int",
+        "ref_mz": "float",
+        "tolerance_da": "float",
+        "alignment_mode": "str",
+        "n_alignment_bins": "int",
+        "plots": "tuple[str, ...]",
+        "output_dir": "Path | None",
+        "file_prefix": "str",
+        "save_tables": "bool",
+        "dpi": "int"
+      }
+    },
+    "QCResult": {
+      "description": "Container holding computed pre-embedding QC tables, optional aligned matrix, and figures.",
+      "fields": {
+        "scan_data": "pd.DataFrame",
+        "run_summary": "pd.DataFrame",
+        "batch_summary": "pd.DataFrame",
+        "aligned_matrix": "pd.DataFrame | None",
+        "alignment_description": "str | None",
+        "figures": "dict[str, Figure | list[Figure]]"
+      }
+    },
+    "LatentQCConfig": {
+      "description": "Immutable configuration for latent-space batch-effect diagnostics post-embedding.",
+      "fields": {
+        "latent_dim": "int | None",
+        "batch_col": "str",
+        "bio_col": "str",
+        "secondary_col": "str | None",
+        "secondary_fallback_col": "str | None",
+        "quality_col": "str",
+        "tmt131_col": "str",
+        "peptide_col": "str",
+        "projection_methods": "tuple[str, ...]",
+        "max_projection_points": "int",
+        "tmt131_use_umap": "bool",
+        "pvca_var_threshold": "float",
+        "k_neighbors": "int",
+        "n_entropy_bins": "int",
+        "n_top_pcs": "int",
+        "min_batches_per_peptide": "int",
+        "top_n_peptides_plot": "int",
+        "random_state": "int",
+        "output_dir": "Path | None",
+        "dpi": "int",
+        "keep_figures": "bool"
+      }
+    },
+    "PCAResult": {
+      "fields": {
+        "scores": "np.ndarray",
+        "explained_variance_ratio": "np.ndarray"
+      }
+    },
+    "TMT131Result": {
+      "fields": {
+        "coords_2d": "np.ndarray",
+        "batches": "np.ndarray",
+        "projection": "str",
+        "n_spectra": "int",
+        "batch_silhouette": "float"
+      }
+    },
+    "PVCAResult": {
+      "fields": {
+        "proportions": "pd.Series",
+        "n_pcs_used": "int",
+        "cumulative_variance": "float"
+      }
+    },
+    "EntropyResult": {
+      "fields": {
+        "vector_entropies": "np.ndarray",
+        "knn_entropies": "np.ndarray",
+        "k_neighbors": "int"
+      }
+    },
+    "SilhouetteResult": {
+      "fields": {
+        "batch_samples": "np.ndarray",
+        "bio_samples": "np.ndarray | None",
+        "n_top_pcs": "int",
+        "summary": "dict[str, float]"
+      }
+    },
+    "LatentQCResult": {
+      "fields": {
+        "pca": "PCAResult",
+        "projections": "dict[str, dict[str, np.ndarray]]",
+        "tmt131": "TMT131Result | None",
+        "pvca": "PVCAResult",
+        "kruskal_wallis": "pd.DataFrame",
+        "entropies": "EntropyResult",
+        "peptide_consistency": "pd.DataFrame | None",
+        "silhouette": "SilhouetteResult",
+        "pca_batch_variance": "pd.DataFrame",
+        "figures": "dict[str, Figure]"
+      }
+    },
+    "LatentData": {
+      "fields": {
+        "embeddings": "ndarray (N, 256)",
+        "metadata": "DataFrame (N rows)",
+        "split_indices": "dict (train, val, test)"
+      }
+    },
+    "ToolResult": {
+      "fields": {
+        "tool": "str",
+        "status": "str",
+        "message": "str",
+        "summary": "dict",
+        "tables": "dict[str, DataFrame]",
+        "figures": "dict[str, Figure]",
+        "caveats": "tuple",
+        "parameters": "dict"
+      }
+    }
+  }
+}
+```[cite: 1]

@@ -1,0 +1,55 @@
+{
+  "layer": "Skill Summary Layer (Initialization: V_1 = empty)",
+  "skills": [
+    {
+      "skill_name": "preprocessing",
+      "tool_count": 36,
+      "subcategories": [
+        "file_handling",
+        "intensity_scaling",
+        "model_input_preparation",
+        "peak_cleaning",
+        "reading_mzid",
+        "reading_mzml",
+        "reporter_ions",
+        "spectrum_filtering"
+      ],
+      "description": "File discovery, mzML/mzid spectrum & PSM reading, precursor/peak filtering, reporter ion removal, peak cleaning, intensity scaling, and model input preparation."
+    },
+    {
+      "skill_name": "qc_pre_embedding",
+      "tool_count": 9,
+      "subcategories": [
+        "plotting"
+      ],
+      "description": "Pre-embedding TMT reference channel quality control plotting and diagnostics (intra-batch, boxplots, LOESS drift, violin/KDE, MA/pairwise, correlation and batch-fraction heatmaps)."
+    },
+    {
+      "skill_name": "qc_post_embedding",
+      "tool_count": 34,
+      "subcategories": [
+        "core_metrics",
+        "orchestrator",
+        "plotting"
+      ],
+      "description": "Post-embedding latent-space batch-effect diagnostics: LatentSpaceQC orchestrator, PCA/UMAP/t-SNE projections, TMT-131 negative control, PVCA, Kruskal-Wallis, Shannon entropies, peptide consistency, silhouette scores, and plotting."
+    },
+    {
+      "skill_name": "representation_models",
+      "tool_count": 4,
+      "subcategories": [
+        "embedding_model"
+      ],
+      "description": "MS/MS spectral representation learning models (SpecVAE, VanillaAE, PeakToPeak, Spectrum2Vec) with selection trade-offs for clustering, PTM accuracy, and PSM retrieval."
+    },
+    {
+      "skill_name": "explainability",
+      "tool_count": 13,
+      "subcategories": [
+        "latent_space",
+        "transformer_explanation"
+      ],
+      "description": "Latent-space interpretability (2D maps, HDBSCAN clustering, batch checks, dimension profiles, neighbor lookup, probe reports, retrieval & embedding health) and Transformer spectrum explanations (occlusion, IG/Shapley, attention, faithfulness, chemistry)."
+    }
+  ]
+}

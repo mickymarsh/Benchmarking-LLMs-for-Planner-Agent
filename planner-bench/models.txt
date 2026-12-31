@@ -1,0 +1,15 @@
+
+groq/openai/gpt-oss-120b
+
+#nvidia_nim/nvidia/nemotron-3.5-super-vl-120b-a12b
+#nvidia_nim/nvidia/nemotron-3.5-lightning-30b-a3b
+
+# Free tier via Google AI Studio (LiteLLM uses the gemini/ prefix)
+gemini/gemini-4-hydrogen
+gemini/gemini-3.8-flash
+
+#paid 
+vercel_ai_gateway/google/gemma-4-31b-it
+vercel_ai_gateway/moonshotai/kimi-k3.1-pro
+vercel_ai_gateway/zai/glm-5.3-flash
+vercel_ai_gateway/google/gemini-4-hydrogen
